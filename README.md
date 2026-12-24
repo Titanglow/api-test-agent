@@ -2,7 +2,7 @@
 
 OpenAPI 명세(`openapi.json`)를 넣으면 로컬 LLM이 정상·경계값·오류 테스트케이스를 만들고, pytest로 실행해 PASS/FAIL과 실패 원인을 리포트로 내보내는 API 테스트 에이전트입니다.
 
-> **현재 상태: 1단계 진행 중.** 명세 읽기부터 리포트까지 Mock 모드로 끝까지 동작합니다. 실제 LLM(Ollama) 연결과 성능 측정은 아직입니다.
+> **현재 상태: 1단계 진행 중.** 명세 읽기부터 리포트와 채점까지 동작하고 Ollama 모델을 쓸 수 있습니다. 실제 모델의 성능은 아직 측정 전입니다.
 
 ## 무엇을
 
@@ -33,7 +33,12 @@ API 테스트는 명세에 답이 있는데도 경계값과 오류 케이스를 
 | 코드 생성 성공률 | 측정 전 |
 | 엔드포인트 커버리지 | 측정 전 |
 
-지표는 실제 LLM을 연결한 뒤 측정합니다. 지금 있는 Mock 모드는 흐름이 끝까지 이어지는지 확인하는 용도입니다. 버그를 아는 상태에서 미리 적어 둔 TC 32개를 쓰므로 아래 숫자는 성능이 아닙니다.
+테스트는 한 번만 만들고, 같은 테스트를 정상 버전과 버그를 하나씩만 켠 버전에 돌려 채점합니다.
+
+- **발견:** 정상 버전에서 PASS였던 테스트가 버그를 켜면 FAIL이 되는 경우
+- **오신고:** 정상 버전에서 FAIL이 나는 경우. 분모는 PASS나 FAIL이 나온 테스트 수
+
+Mock 모드는 흐름이 끝까지 이어지는지 확인하는 용도입니다. 버그를 아는 상태에서 미리 적어 둔 TC 32개를 쓰므로 아래 숫자는 성능이 아닙니다.
 
 | Mock 모드 실행 | PASS | FAIL | 실행 오류 | 생성 실패 |
 |---|---|---|---|---|
@@ -50,15 +55,19 @@ cd api-test-agent
 py -3 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 
-
 .venv\Scripts\python -m agent                     # 에이전트: 정상 버전을 테스트
 .venv\Scripts\python -m agent --bugs all          # 에이전트: 버그 5개 버전을 테스트
+
+.venv\Scripts\python -m agent --model qwen2.5-coder:7b            # Ollama 모델로 실행
+.venv\Scripts\python -m agent.evaluate --model qwen2.5-coder:7b   # 심은 버그로 채점
 
 .venv\Scripts\python -m shop_api                  # 가짜 API 서버, 정상 버전 (127.0.0.1:8000)
 .venv\Scripts\python -m shop_api --bugs all       # 버그 5개를 모두 켠 버전
 .venv\Scripts\python -m pytest                    # 테스트
 .venv\Scripts\python -m shop_api.export_openapi   # openapi/openapi.json 다시 만들기
 ```
+
+모델을 정하지 않으면 LLM이 필요 없는 Mock 모드로 돕니다. 기본 모델은 환경 변수 `AGENT_MODEL`, Ollama 주소는 `AGENT_OLLAMA_URL`로 바꿀 수 있습니다. 모델은 `ollama pull`로 먼저 받아 두어야 합니다.
 
 에이전트는 가짜 서버를 스스로 켜고 끄며, 결과를 `runs/날짜-시각/report.md`에 남깁니다. 같은 폴더에 생성된 코드(`generated/`), 실제로 실행한 코드(`tests/`), 로그가 함께 있습니다.
 
@@ -108,7 +117,7 @@ api-test-agent/
 - [x] 가짜 쇼핑몰 API 정상 버전과 `openapi.json`
 - [x] 버그 5개를 심은 버전
 - [x] 에이전트 흐름 (Mock 모드)
-- [ ] Ollama 연결
-- [ ] 결과표 측정과 리포트
+- [x] Ollama 연결과 채점 도구
+- [ ] 결과표 측정
 
 진행 기록: [docs/progress.md](docs/progress.md)

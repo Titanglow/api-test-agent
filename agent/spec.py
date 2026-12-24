@@ -56,3 +56,75 @@ def load_endpoints(path: Path) -> list[Endpoint]:
     if not endpoints:
         raise ValueError(f"엔드포인트가 없는 명세입니다: {path}")
     return endpoints
+
+
+def describe(endpoint: Endpoint, brief: bool = False) -> str:
+    """가벼운 모델도 읽을 수 있게 명세를 짧은 글로 바꾼다. 제약과 설명은 빠뜨리지 않는다.
+
+    brief는 대상이 아닌 API용으로, 형식이 모두 같은 422 응답을 뺀다.
+    """
+    operation = endpoint.detail
+    lines = [f"{endpoint.label} - {endpoint.summary}"]
+    if text := operation.get("description"):
+        lines.append(f"  설명: {text}")
+    if operation.get("security"):
+        lines.append("  로그인 필요")
+    for p in operation.get("parameters", []):
+        schema = p["schema"] | {"description": p.get("description", "")}
+        lines.append(f"  {p['in']} {_field(p['name'], schema, p.get('required', False))}")
+    if body := operation.get("requestBody"):
+        lines.append(f"  요청 JSON: {_schema(_json_schema(body))}")
+    for status, response in operation["responses"].items():
+        if brief and status == "422":
+            continue
+        schema = _json_schema(response)
+        fields = f" {_schema(schema)}" if schema else ""
+        lines.append(f"  응답 {status} {response.get('description', '')}:{fields}")
+    return "\n".join(lines)
+
+
+def _json_schema(node: dict[str, Any]) -> dict[str, Any]:
+    return node.get("content", {}).get("application/json", {}).get("schema", {})
+
+
+LIMITS = {
+    "minimum": "최소",
+    "maximum": "최대",
+    "exclusiveMinimum": "초과",
+    "exclusiveMaximum": "미만",
+    "minLength": "최소 길이",
+    "maxLength": "최대 길이",
+    "minItems": "최소 개수",
+    "maxItems": "최대 개수",
+    "pattern": "형식",
+    "enum": "가능한 값",
+    "default": "기본값",
+}
+
+
+def _field(name: str, schema: dict[str, Any], required: bool) -> str:
+    notes = [] if required else ["선택"]
+    # "정수 또는 null"은 anyOf로 나뉘어 있어 제약이 안쪽에 들어 있다.
+    for part in (schema, *schema.get("anyOf", [])):
+        notes += [f"{text} {_plain(part[key])}" for key, text in LIMITS.items() if key in part]
+    if schema.get("description"):
+        notes.append(schema["description"])
+    return f"{name}: {_schema(schema)}" + (f" ({', '.join(notes)})" if notes else "")
+
+
+def _plain(value: Any) -> Any:
+    """1.0을 1로 적는다."""
+    return int(value) if isinstance(value, float) and value.is_integer() else value
+
+
+def _schema(schema: dict[str, Any]) -> str:
+    if options := schema.get("anyOf"):
+        return " 또는 ".join(dict.fromkeys(_schema(o) for o in options))
+    if properties := schema.get("properties"):
+        required = schema.get("required", [])
+        fields = ", ".join(_field(k, v, k in required) for k, v in properties.items())
+        closed = ", 다른 필드는 거절" if schema.get("additionalProperties") is False else ""
+        return "{" + fields + closed + "}"
+    if schema.get("type") == "array":
+        return f"[{_schema(schema.get('items', {}))}]"
+    return str(schema.get("type", "any"))

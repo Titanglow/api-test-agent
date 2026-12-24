@@ -35,7 +35,7 @@ class ScriptedLLM:
     def __init__(self, *codes, cases=CASES):
         self.codes, self.cases, self.asked = codes, cases, []
 
-    def ask(self, kind, endpoint_id, attempt, prompt):
+    def ask(self, kind, endpoint_id, attempt, prompt, schema=None):
         self.asked.append((kind, endpoint_id, attempt, prompt))
         if endpoint_id != "get_product":
             raise LLMError("답 없음")
@@ -131,9 +131,9 @@ def test_mock_fails_on_buggy_version_without_leaking_bug_names(tmp_path):
     class Spy(MockLLM):
         prompts = []
 
-        def ask(self, kind, endpoint_id, attempt, prompt):
+        def ask(self, kind, endpoint_id, attempt, prompt, schema=None):
             self.prompts.append(prompt)
-            return super().ask(kind, endpoint_id, attempt, prompt)
+            return super().ask(kind, endpoint_id, attempt, prompt, schema)
 
     summary = run_agent(Spy(), OUTPUT, tmp_path / "run", list(BUGS))
     failed = {

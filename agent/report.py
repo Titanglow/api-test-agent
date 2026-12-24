@@ -38,6 +38,7 @@ def render(summary: dict[str, Any]) -> str:
         ]
     lines += [
         f"- 모델: {summary['llm']}",
+        f"- LLM 답변에 걸린 시간: {summary['llm_seconds']:g}초",
         f"- 테스트 대상: 가짜 쇼핑몰 API ({_target(summary['bugs'])})",
         f"- 코드 생성 성공률: {ratio(summary['code_ok'], summary['total'])}",
         f"- 엔드포인트 커버리지: {ratio(summary['covered'], summary['endpoint_count'])}",

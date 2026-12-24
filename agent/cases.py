@@ -2,11 +2,13 @@
 
 import json
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .spec import Endpoint
+
+MAX_CASES = 8
 
 
 class CaseDraft(BaseModel):
@@ -18,6 +20,14 @@ class CaseDraft(BaseModel):
     kind: Literal["normal", "boundary", "error"]
     steps: str = Field(min_length=1)
     expected_status: int
+
+
+def answer_schema(endpoint: Endpoint) -> dict[str, Any]:
+    """LLM의 TC 답변 형식. 기대 상태 코드는 명세에 있는 값만 고를 수 있다."""
+    item = CaseDraft.model_json_schema()
+    item["properties"]["expected_status"] = {"enum": sorted(endpoint.statuses)}
+    cases = {"type": "array", "items": item, "minItems": 1, "maxItems": MAX_CASES}
+    return {"type": "object", "properties": {"cases": cases}, "required": ["cases"]}
 
 
 @dataclass(frozen=True)
@@ -48,6 +58,8 @@ def parse_cases(text: str, endpoint: Endpoint) -> tuple[list[Case], list[str]]:
         rows = json.loads(strip_fence(text))
     except json.JSONDecodeError as e:
         return [], [f"TC 답변이 JSON이 아님: {e}"]
+    if isinstance(rows, dict):
+        rows = rows.get("cases")
     if not isinstance(rows, list) or not rows:
         return [], ["TC 답변이 비어 있거나 JSON 배열이 아님"]
 

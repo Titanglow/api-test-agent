@@ -8,9 +8,9 @@ from typing import Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from . import prompts
-from .cases import Case, parse_cases, strip_fence
+from .cases import Case, answer_schema, parse_cases, strip_fence
 from .checker import CheckResult, check_code, keep_functions
-from .llm import LLM, LLMError
+from .llm import LLM, LLMError, RecordingLLM
 from .report import write_report
 from .runner import ServerError, run_tests, shop_server
 from .spec import Endpoint, load_endpoints
@@ -51,8 +51,11 @@ def run_agent(
 ) -> dict[str, Any]:
     """전체 흐름을 한 번 실행하고 요약을 돌려준다. 산출물은 run_dir에 남는다."""
     run_dir.mkdir(parents=True)
-    final = build_graph(llm, spec, run_dir, bugs).compile().invoke({})
-    return final["summary"]
+    recorder = RecordingLLM(llm, run_dir / "llm.jsonl")
+    final = build_graph(recorder, spec, run_dir, bugs).compile().invoke({})
+    summary = final["summary"] | {"llm_seconds": round(recorder.seconds, 1)}
+    write_report(run_dir, summary)
+    return summary
 
 
 def build_graph(llm: LLM, spec: Path, run_dir: Path, bugs: Sequence[str]) -> StateGraph:
@@ -63,9 +66,8 @@ def build_graph(llm: LLM, spec: Path, run_dir: Path, bugs: Sequence[str]) -> Sta
         cases, problems = {}, {}
         for e in state["endpoints"]:
             try:
-                answer = llm.ask(
-                    "cases", e.id, 1, prompts.cases_prompt(e, state["endpoints"])
-                )
+                prompt = prompts.cases_prompt(e, state["endpoints"])
+                answer = llm.ask("cases", e.id, 1, prompt, answer_schema(e))
                 cases[e.id], problems[e.id] = parse_cases(answer, e)
             except LLMError as error:
                 cases[e.id], problems[e.id] = [], [str(error)]
@@ -149,9 +151,7 @@ def build_graph(llm: LLM, spec: Path, run_dir: Path, bugs: Sequence[str]) -> Sta
                 r.explanation = llm.ask("explain", r.endpoint_id, 1, prompt).strip()
             except LLMError as error:
                 r.explanation = f"(설명 생성 실패: {error})"
-        summary = _summary(state, llm.name, bugs)
-        write_report(run_dir, summary)
-        return {"summary": summary}
+        return {"summary": _summary(state, llm.name, bugs)}
 
     graph = StateGraph(State)
     graph.add_node("load_spec", load_spec)

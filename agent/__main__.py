@@ -1,18 +1,19 @@
-"""python -m agent [--bugs all | 이름 ...]: 테스트를 만들고 실행해 리포트를 남긴다."""
+"""python -m agent [--model 이름] [--bugs all | 이름 ...]
+
+테스트를 만들고 실행해 리포트를 남긴다. 모델을 정하지 않으면 Mock 모드다.
+환경 변수 AGENT_MODEL, AGENT_OLLAMA_URL로 기본값을 바꿀 수 있다.
+"""
 
 import argparse
-from datetime import datetime
-from pathlib import Path
 
 from shop_api.bugs import BUGS
 
+from .cli import add_common_options, open_llm, open_run_dir
 from .graph import run_agent
-from .llm import MockLLM
 from .report import ratio
-from .runner import REPO
 
 parser = argparse.ArgumentParser(prog="python -m agent")
-parser.add_argument("--spec", type=Path, default=REPO / "openapi" / "openapi.json")
+add_common_options(parser)
 parser.add_argument(
     "--bugs",
     nargs="+",
@@ -21,16 +22,12 @@ parser.add_argument(
     metavar="NAME",
     help="테스트 대상 서버에 켤 버그. all 또는 이름. 에이전트에는 알려 주지 않는다.",
 )
-parser.add_argument("--out", type=Path, help="결과 폴더 (기본: runs/날짜-시각)")
 args = parser.parse_args()
 bugs = list(BUGS) if "all" in args.bugs else args.bugs
-run_dir = args.out or REPO / "runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
-if run_dir.exists():
-    parser.error(f"이미 있는 폴더입니다: {run_dir}")
+run_dir = open_run_dir(parser, args.out)
 
-summary = run_agent(MockLLM(), args.spec, run_dir, bugs)
+summary = run_agent(open_llm(args.model, args.ollama_url), args.spec, run_dir, bugs)
 
-print("모델: mock (미리 적어 둔 답, LLM 성능 아님)")
 print(" / ".join(f"{name} {count}" for name, count in summary["counts"].items()))
 print(f"코드 생성 성공률: {ratio(summary['code_ok'], summary['total'])}")
 print(f"엔드포인트 커버리지: {ratio(summary['covered'], summary['endpoint_count'])}")

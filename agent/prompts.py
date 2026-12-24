@@ -2,16 +2,12 @@
 
 import json
 
-from .cases import Case
-from .spec import Endpoint
-
-
-def _spec(endpoint: Endpoint) -> str:
-    return f"{endpoint.label}\n{json.dumps(endpoint.detail, ensure_ascii=False)}"
+from .cases import MAX_CASES, Case
+from .spec import Endpoint, describe
 
 
 def _others(endpoints: list[Endpoint], target: Endpoint) -> str:
-    return "\n\n".join(_spec(e) for e in endpoints if e.id != target.id)
+    return "\n\n".join(describe(e, brief=True) for e in endpoints if e.id != target.id)
 
 
 def _case_list(cases: list[Case]) -> str:
@@ -31,17 +27,17 @@ def cases_prompt(endpoint: Endpoint, endpoints: list[Endpoint]) -> str:
     return f"""당신은 API 테스트 설계자입니다. 아래 명세만 보고 테스트케이스를 만드세요.
 
 [대상]
-{_spec(endpoint)}
+{describe(endpoint)}
 
 [함께 쓸 수 있는 다른 API]
 {_others(endpoints, endpoint)}
 
 [규칙]
-- 정상(normal), 경계값(boundary), 오류(error)를 골고루 3~8개 만듭니다.
+- 정상(normal), 경계값(boundary), 오류(error)를 골고루 3~{MAX_CASES}개 만듭니다.
 - 상태 코드뿐 아니라 설명에 적힌 규칙(계산, 상태 변화, 권한)도 확인합니다.
 - 명세에 없는 동작은 추측하지 않습니다. expected_status는 대상의 responses에 있는 값만 씁니다.
-- 아래 형식의 JSON 배열만 답합니다.
-[{{"title": "제목", "kind": "normal", "steps": "무엇을 보내고 무엇을 확인하는지", "expected_status": 200}}]
+- 아래 형식의 JSON만 답합니다. title과 steps는 한국어로 짧게 씁니다.
+{{"cases": [{{"title": "제목", "kind": "normal", "steps": "무엇을 보내고 무엇을 확인하는지", "expected_status": {min(endpoint.statuses)}}}]}}
 """
 
 
@@ -55,7 +51,7 @@ def code_prompt(
     text = f"""당신은 pytest 작성자입니다. 테스트케이스마다 테스트 함수를 하나씩 작성하세요.
 
 [대상]
-{_spec(endpoint)}
+{describe(endpoint)}
 
 [함께 쓸 수 있는 다른 API]
 {_others(endpoints, endpoint)}
@@ -83,7 +79,7 @@ def explain_prompt(endpoint: Endpoint, case: Case, code: str, message: str) -> s
 서버가 명세를 어긴 것인지, 테스트가 잘못된 것인지 구분하고, 확실하지 않으면 그렇다고 쓰세요.
 
 [명세]
-{_spec(endpoint)}
+{describe(endpoint)}
 
 [테스트케이스]
 {case.title}: {case.steps} (기대 상태 코드 {case.expected_status})
