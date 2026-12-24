@@ -224,3 +224,28 @@ def test_error_text_must_not_be_guessed(check, allowed):
     case = Case("get_product_01", "없는 상품", "error", "조회", 404)
     code = GOOD.replace("== 200", "== 404").replace('r.json()["id"] == 1', check)
     assert ("오류 문구" not in problems(code, case)) == allowed
+
+
+# --- 실행하면 반드시 틀리는 코드 ---
+
+
+@pytest.mark.parametrize(
+    ("line", "reason"),
+    [
+        ('client.post("/products", json={})', "명세에 없는 API 호출: POST /products"),
+        ('client.get(f"/items/{1}")', "명세에 없는 API 호출: GET /items/{}"),
+        ('x = "a".repeat(65)', "파이썬 문자열에 없는 기능: .repeat"),
+        ('client.get("/products?page=1")', ""),
+        ('client.delete(f"/cart/items/{1}")', ""),
+        ('x = "a".upper()', ""),
+    ],
+)
+def test_certain_mistakes_are_caught_before_running(line, reason):
+    code = GOOD.replace("    r = ", f"    {line}\n    r = ", 1)
+    found = check_code(code, [CASE], ENDPOINT, load_endpoints(OUTPUT)).messages()
+    assert (reason in " ".join(found)) if reason else found == []
+
+
+def test_mistakes_in_helpers_are_caught():
+    code = "def make(client):\n    client.post('/products')\n" + GOOD
+    assert check_code(code, [CASE], ENDPOINT, load_endpoints(OUTPUT)).file_problems

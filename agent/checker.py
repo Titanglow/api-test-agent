@@ -9,6 +9,7 @@
 """
 
 import ast
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from .cases import Case
@@ -91,7 +92,13 @@ def clean_code(code: str) -> str:
     return ast.unparse(tree) + "\n" if changed else code
 
 
-def check_code(code: str, cases: list[Case], endpoint: Endpoint) -> CheckResult:
+def check_code(
+    code: str,
+    cases: list[Case],
+    endpoint: Endpoint,
+    endpoints: Sequence[Endpoint] = (),
+) -> CheckResult:
+    """endpoints는 명세의 모든 API다. 주면 명세에 없는 API를 부르는 코드도 거른다."""
     try:
         tree = ast.parse(code)
     except (SyntaxError, ValueError) as e:
@@ -106,6 +113,10 @@ def check_code(code: str, cases: list[Case], endpoint: Endpoint) -> CheckResult:
     if extra := sorted(n for n in names if n.startswith("test") and n not in expected):
         result.file_problems.append(f"TC에 없는 테스트 함수: {', '.join(extra)}")
 
+    for f in functions:
+        if not f.name.startswith("test"):
+            result.file_problems += _mistakes(f, endpoints)
+
     by_name = {f.name: f for f in functions}
     for case in cases:
         function = by_name.get(case.function)
@@ -114,6 +125,8 @@ def check_code(code: str, cases: list[Case], endpoint: Endpoint) -> CheckResult:
             if function
             else ["테스트 함수가 없음"]
         )
+        if function:
+            problems += _mistakes(function, endpoints)
         if problems:
             result.case_problems[case.id] = problems
     return result
@@ -249,15 +262,46 @@ def _calls_endpoint(node: ast.AST, endpoint: Endpoint) -> bool:
         and node.args
     ):
         return False
-    url = node.args[0]
+    url = _url_text(node.args[0])
+    return url is None or _matches(url, endpoint.path)
+
+
+def _mistakes(function: ast.FunctionDef, endpoints: Sequence[Endpoint]) -> list[str]:
+    """실행하면 반드시 틀리는 코드: 명세에 없는 API 호출, 파이썬에 없는 문자열 기능."""
+    problems = []
+    for node in ast.walk(function):
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+            continue
+        owner, name = node.func.value, node.func.attr
+        if (
+            isinstance(owner, ast.Constant)
+            and isinstance(owner.value, str)
+            and not hasattr(str, name)
+        ):
+            problems.append(f"파이썬 문자열에 없는 기능: .{name} (반복은 'a' * 10)")
+        if not (isinstance(owner, ast.Name) and owner.id == "client" and node.args):
+            continue
+        url = _url_text(node.args[0])
+        if (
+            endpoints
+            and url is not None
+            and name in METHODS
+            and not any(e.method == name and _matches(url, e.path) for e in endpoints)
+        ):
+            problems.append(
+                f"명세에 없는 API 호출: {name.upper()} {url} ([전체 API]에 있는 것만 씀)"
+            )
+    return list(dict.fromkeys(problems))
+
+
+def _url_text(url: ast.expr) -> str | None:
+    """주소의 경로 부분. 값이 들어가는 자리는 {}로 적고, 변수로 넘겨 알 수 없으면 None."""
     if isinstance(url, ast.Constant) and isinstance(url.value, str):
-        return _matches(url.value.split("?")[0], endpoint.path)
+        return url.value.split("?")[0]
     if isinstance(url, ast.JoinedStr):
-        text = "".join(
-            str(v.value) if isinstance(v, ast.Constant) else "{}" for v in url.values
-        )
-        return _matches(text.split("?")[0], endpoint.path)
-    return True  # 변수로 넘긴 주소는 여기서 알 수 없다
+        parts = [str(v.value) if isinstance(v, ast.Constant) else "{}" for v in url.values]
+        return "".join(parts).split("?")[0]
+    return None
 
 
 def _matches(actual: str, template: str) -> bool:

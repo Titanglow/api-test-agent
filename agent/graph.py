@@ -109,7 +109,9 @@ def build_graph(llm: LLM, spec: Path, run_dir: Path, bugs: Sequence[str]) -> Sta
         checks = dict(state["checks"])
         for e in state["endpoints"]:
             if e.id in state["code"] and e.id not in checks:
-                checks[e.id] = check_code(state["code"][e.id], state["cases"][e.id], e)
+                checks[e.id] = check_code(
+                    state["code"][e.id], state["cases"][e.id], e, state["endpoints"]
+                )
         update: State = {"checks": checks}
         if state["attempt"] == 1:
             update["first_try_ok"] = [i for i, c in checks.items() if c.ok]

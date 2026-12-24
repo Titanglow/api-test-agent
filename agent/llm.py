@@ -9,7 +9,7 @@ import httpx
 
 Kind = Literal["cases", "code", "explain"]
 RETRY_TEMPERATURE = 0.5
-MAX_ANSWER_TOKENS = 3000  # 끝없이 이어 쓰는 답을 시간 초과 전에 끊는다
+MAX_ANSWER_TOKENS = 4000  # 끝없이 이어 쓰는 답을 시간 초과 전에 끊는다
 
 
 class LLMError(RuntimeError):
