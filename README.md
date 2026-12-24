@@ -2,7 +2,7 @@
 
 OpenAPI 명세(`openapi.json`)를 넣으면 로컬 LLM이 정상·경계값·오류 테스트케이스를 만들고, pytest로 실행해 PASS/FAIL과 실패 원인을 리포트로 내보내는 API 테스트 에이전트입니다.
 
-> **현재 상태: 1단계 진행 중.** 테스트 대상인 가짜 쇼핑몰 API 정상 버전까지 동작합니다. 에이전트는 아직 구현 전입니다.
+> **현재 상태: 1단계 진행 중.** 테스트 대상인 가짜 쇼핑몰 API의 정상 버전과 버그 버전까지 동작합니다. 에이전트는 아직 구현 전입니다.
 
 ## 무엇을
 
@@ -42,7 +42,8 @@ cd api-test-agent
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 
-.venv\Scripts\python -m shop_api                  # 가짜 API 서버 (127.0.0.1:8000)
+.venv\Scripts\python -m shop_api                  # 가짜 API 서버, 정상 버전 (127.0.0.1:8000)
+.venv\Scripts\python -m shop_api --bugs all       # 버그 5개를 모두 켠 버전
 .venv\Scripts\python -m pytest                    # 테스트
 .venv\Scripts\python -m shop_api.export_openapi   # openapi/openapi.json 다시 만들기
 ```
@@ -65,6 +66,18 @@ python -m venv .venv
 
 회사 코드나 데이터는 쓰지 않았고, 상품과 규칙은 모두 직접 만든 것입니다.
 
+### 심은 버그 5개
+
+| 이름 | 종류 | 엔드포인트 | 명세대로라면 | 버그 버전 |
+|---|---|---|---|---|
+| `duplicate-signup` | 오류 처리 | POST `/auth/signup` | 중복 이메일은 409 | 201 |
+| `max-price-exclusive` | 경계값 | GET `/products` | `max_price`와 같은 가격도 포함 | 빠짐 |
+| `cart-total-ignores-quantity` | 계산 | GET `/cart`, POST `/cart/items` | 합계는 단가 × 수량의 합 | 수량을 무시 |
+| `stock-not-reduced` | 상태 변경 | POST `/orders` | 주문하면 재고 감소 | 그대로 |
+| `order-visible-to-others` | 권한 | GET `/orders/{order_id}` | 남의 주문은 404 | 200으로 조회됨 |
+
+`--bugs max-price-exclusive`처럼 이름을 주면 하나씩 켤 수 있습니다. 버그를 켜도 `openapi.json`은 정상 버전과 같으므로, 에이전트는 명세와 실제 응답의 차이로만 버그를 찾아야 합니다.
+
 ## 폴더 구조
 
 ```
@@ -79,7 +92,7 @@ api-test-agent/
 ## 1단계 진행 상황
 
 - [x] 가짜 쇼핑몰 API 정상 버전과 `openapi.json`
-- [ ] 버그 5개를 심은 버전
+- [x] 버그 5개를 심은 버전
 - [ ] 에이전트 흐름 (Mock 모드 → Ollama)
 - [ ] 결과표 측정과 리포트
 

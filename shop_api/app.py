@@ -1,14 +1,16 @@
-"""가짜 쇼핑몰 API 정상 버전.
+"""가짜 쇼핑몰 API. 기본은 정상 버전이고, bugs로 넘긴 버그만 켜진다(bugs.py 참고).
 
 핸들러는 모두 async이고 중간에 await가 없어, 요청 하나가 끝날 때까지
 다른 요청이 저장소를 바꾸지 못한다(재고 확인과 차감 사이에 끼어들 수 없다).
 """
 
+from collections.abc import Iterable
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from .bugs import BUGS
 from .models import (
     CartItemRequest,
     CartResponse,
@@ -39,7 +41,11 @@ def errors(**descriptions: str) -> dict[int | str, dict[str, Any]]:
 UNAUTHORIZED = "토큰이 없거나 유효하지 않음"
 
 
-def create_app() -> FastAPI:
+def create_app(bugs: Iterable[str] = ()) -> FastAPI:
+    active = frozenset(bugs)
+    if unknown := active - BUGS.keys():
+        raise ValueError(f"없는 버그 이름: {sorted(unknown)}")
+
     app = FastAPI(
         title="가짜 쇼핑몰 API",
         version="1.0.0",
@@ -78,7 +84,10 @@ def create_app() -> FastAPI:
 
     def cart_response(user: User) -> CartResponse:
         lines = cart_lines(user)
-        return CartResponse(items=lines, total_price=sum(x.line_total for x in lines))
+        total = sum(x.line_total for x in lines)
+        if "cart-total-ignores-quantity" in active:
+            total = sum(x.unit_price for x in lines)
+        return CartResponse(items=lines, total_price=total)
 
     @app.post(
         "/auth/signup",
@@ -90,6 +99,9 @@ def create_app() -> FastAPI:
     async def signup(body: SignupRequest) -> UserResponse:
         email = body.email.lower()
         if email in store.users:
+            if "duplicate-signup" in active:
+                user = store.users[email]
+                return UserResponse(id=user.id, email=user.email, name=user.name)
             raise HTTPException(409, "이미 가입된 이메일입니다")
         user = store.add_user(email, body.password, body.name)
         return UserResponse(id=user.id, email=user.email, name=user.name)
@@ -131,6 +143,8 @@ def create_app() -> FastAPI:
             and (min_price is None or p.price >= min_price)
             and (max_price is None or p.price <= max_price)
         ]
+        if "max-price-exclusive" in active and max_price is not None:
+            found = [p for p in found if p.price != max_price]
         start = (page - 1) * size
         return ProductListResponse(
             items=found[start : start + size], total=len(found), page=page, size=size
@@ -213,8 +227,9 @@ def create_app() -> FastAPI:
             raise HTTPException(400, "장바구니가 비어 있습니다")
         if any(x.quantity > store.products[x.product_id].stock for x in lines):
             raise HTTPException(409, "재고가 부족합니다")
-        for x in lines:
-            store.products[x.product_id].stock -= x.quantity
+        if "stock-not-reduced" not in active:
+            for x in lines:
+                store.products[x.product_id].stock -= x.quantity
         order = OrderResponse(
             id=len(store.orders) + 1,
             items=lines,
@@ -235,7 +250,10 @@ def create_app() -> FastAPI:
         order_id: Annotated[int, Path(ge=1)], user: CurrentUser
     ) -> OrderResponse:
         order = store.orders.get(order_id)
-        if order is None or order.user_id != user.id:
+        visible = order is not None and (
+            order.user_id == user.id or "order-visible-to-others" in active
+        )
+        if not visible:
             raise HTTPException(404, "주문을 찾을 수 없습니다")
         return order.data
 
