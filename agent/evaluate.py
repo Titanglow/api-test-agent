@@ -21,6 +21,7 @@ from .runner import run_tests, shop_server
 
 
 def evaluate(llm: LLM, spec: Path, run_dir: Path) -> dict[str, Any]:
+    print("  테스트를 만들어 정상 버전에 실행 중", flush=True)
     baseline = run_agent(llm, spec, run_dir)
     passed = {
         f"test_{r['id']}"
@@ -28,7 +29,10 @@ def evaluate(llm: LLM, spec: Path, run_dir: Path) -> dict[str, Any]:
         for r in e["results"]
         if r["status"] == PASS
     }
-    bugs = {bug_id: _run_with_bug(bug_id, passed, run_dir) for bug_id in BUGS}
+    bugs = {}
+    for number, bug_id in enumerate(BUGS, start=1):
+        print(f"  버그 {number}/{len(BUGS)} {bug_id} 켜고 실행 중", flush=True)
+        bugs[bug_id] = _run_with_bug(bug_id, passed, run_dir)
     counts = baseline["counts"]
     scores = {
         "model": baseline["llm"],
