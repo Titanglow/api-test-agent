@@ -58,6 +58,7 @@ def run_page() -> None:
             "서버에 켤 버그 (비우면 정상 버전)",
             list(BUGS),
             format_func=lambda b: f"{b} · {BUGS[b].actual}",
+            placeholder="정상 버전",
             help="에이전트에는 어떤 버그를 켰는지 알려 주지 않습니다.",
             disabled=busy,
         )
@@ -177,7 +178,9 @@ def compare_page() -> None:
         st.info("아직 채점한 결과가 없습니다. '실행' 화면에서 '채점'을 골라 주세요.")
         return
     labels = [f"{model} · {source}" for model, _, source in measured]
-    chosen = st.multiselect("비교할 측정", labels, default=labels[:4])
+    chosen = st.multiselect(
+        "비교할 측정", labels, default=labels[:4], placeholder="측정을 고르세요"
+    )
     picked = [m for label, m in zip(labels, measured, strict=True) if label in chosen]
     if not picked:
         st.info("비교할 측정을 하나 이상 골라 주세요.")
