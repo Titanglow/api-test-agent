@@ -85,6 +85,21 @@ def test_regenerates_only_once_and_runs_what_passed(tmp_path):
     assert (summary["code_ok"], summary["total"]) == (1, 2)
 
 
+def test_cases_are_asked_again_only_when_none_is_usable(tmp_path):
+    class Flaky(ScriptedLLM):
+        def ask(self, kind, endpoint_id, attempt, prompt, schema=None):
+            answer = super().ask(kind, endpoint_id, attempt, prompt, schema)
+            if kind == "cases" and attempt == 1:
+                raise LLMError("시간 초과")
+            return answer
+
+    llm = Flaky(function(1) + function(2))
+    _, target, statuses = run(llm, tmp_path)
+    assert statuses == [PASS, PASS]
+    assert target["case_problems"] == []
+    assert len(llm.prompts("cases")) == 2
+
+
 def test_unsafe_code_never_runs(tmp_path):
     unsafe = "import os\n" + function(1) + function(2) + "    os.getcwd()\n"
     summary, _, statuses = run(ScriptedLLM(unsafe, unsafe), tmp_path)

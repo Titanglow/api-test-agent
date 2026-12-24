@@ -9,6 +9,7 @@ import httpx
 
 Kind = Literal["cases", "code", "explain"]
 RETRY_TEMPERATURE = 0.5
+MAX_ANSWER_TOKENS = 3000  # 끝없이 이어 쓰는 답을 시간 초과 전에 끊는다
 
 
 class LLMError(RuntimeError):
@@ -112,6 +113,7 @@ class OllamaLLM:
                 "temperature": 0 if attempt == 1 else RETRY_TEMPERATURE,
                 "seed": attempt,
                 "num_ctx": self.num_ctx,
+                "num_predict": MAX_ANSWER_TOKENS,
             },
         }
         if schema:
@@ -130,7 +132,7 @@ class OllamaLLM:
             raise LLMError(f"Ollama 답변을 읽을 수 없음: {e!r}") from e
         used = data.get("prompt_eval_count", 0) + data.get("eval_count", 0)
         if data.get("done_reason") == "length" or used >= self.num_ctx:
-            raise LLMError(f"답변이 길이 제한에 걸려 잘림 (num_ctx {self.num_ctx})")
+            raise LLMError(f"답변이 길이 제한에 걸려 잘림")
         if not answer.strip():
             raise LLMError("빈 답변")
         return answer

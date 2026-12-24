@@ -65,12 +65,15 @@ def build_graph(llm: LLM, spec: Path, run_dir: Path, bugs: Sequence[str]) -> Sta
     def generate_cases(state: State) -> State:
         cases, problems = {}, {}
         for e in state["endpoints"]:
-            try:
-                prompt = prompts.cases_prompt(e, state["endpoints"])
-                answer = llm.ask("cases", e.id, 1, prompt, answer_schema(e))
-                cases[e.id], problems[e.id] = parse_cases(answer, e)
-            except LLMError as error:
-                cases[e.id], problems[e.id] = [], [str(error)]
+            prompt = prompts.cases_prompt(e, state["endpoints"])
+            for attempt in range(1, MAX_ATTEMPTS + 1):
+                try:
+                    answer = llm.ask("cases", e.id, attempt, prompt, answer_schema(e))
+                    cases[e.id], problems[e.id] = parse_cases(answer, e)
+                except LLMError as error:
+                    cases[e.id], problems[e.id] = [], [str(error)]
+                if cases[e.id]:  # 쓸 수 있는 TC가 하나도 없을 때만 다시 묻는다
+                    break
         return {"cases": cases, "case_problems": problems}
 
     def generate_code(state: State) -> State:

@@ -25,6 +25,9 @@ class CaseDraft(BaseModel):
 def answer_schema(endpoint: Endpoint) -> dict[str, Any]:
     """LLM의 TC 답변 형식. 기대 상태 코드는 명세에 있는 값만 고를 수 있다."""
     item = CaseDraft.model_json_schema()
+    # 길이 제한이 없으면 모델이 한 항목을 끝없이 이어 쓰는 일이 있다.
+    item["properties"]["title"]["maxLength"] = 80
+    item["properties"]["steps"]["maxLength"] = 300
     item["properties"]["expected_status"] = {"enum": sorted(endpoint.statuses)}
     cases = {"type": "array", "items": item, "minItems": 1, "maxItems": MAX_CASES}
     return {"type": "object", "properties": {"cases": cases}, "required": ["cases"]}
