@@ -1,0 +1,5 @@
+[
+  {"title": "빈 장바구니", "kind": "normal", "steps": "새 사용자의 장바구니는 비어 있다", "expected_status": 200},
+  {"title": "합계 계산", "kind": "normal", "steps": "2개 담으면 total_price가 line_total의 합과 같다", "expected_status": 200},
+  {"title": "로그인 없음", "kind": "error", "steps": "토큰 없이 조회하면 거절한다", "expected_status": 401}
+]

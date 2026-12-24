@@ -1,0 +1,5 @@
+[
+  {"title": "정상 로그인", "kind": "normal", "steps": "가입한 정보로 로그인하면 토큰을 준다", "expected_status": 200},
+  {"title": "틀린 비밀번호", "kind": "error", "steps": "비밀번호가 다르면 거절한다", "expected_status": 401},
+  {"title": "비밀번호 누락", "kind": "error", "steps": "필수 항목이 없으면 거절한다", "expected_status": 422}
+]

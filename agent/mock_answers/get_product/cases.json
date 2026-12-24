@@ -1,0 +1,5 @@
+[
+  {"title": "상품 조회", "kind": "normal", "steps": "목록에 있는 상품을 id로 조회한다", "expected_status": 200},
+  {"title": "id 최솟값 미만", "kind": "boundary", "steps": "id 0은 거절한다", "expected_status": 422},
+  {"title": "없는 상품", "kind": "error", "steps": "없는 id는 404", "expected_status": 404}
+]

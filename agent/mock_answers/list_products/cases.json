@@ -1,0 +1,6 @@
+[
+  {"title": "기본 목록", "kind": "normal", "steps": "기본 page 1, size 10으로 id 오름차순 목록을 준다", "expected_status": 200},
+  {"title": "max_price 경계 포함", "kind": "boundary", "steps": "어떤 상품의 가격을 max_price로 주면 그 상품도 나온다", "expected_status": 200},
+  {"title": "size 최댓값 초과", "kind": "boundary", "steps": "size 51은 거절한다", "expected_status": 422},
+  {"title": "가격 범위가 뒤집힘", "kind": "error", "steps": "min_price가 max_price보다 크면 거절한다", "expected_status": 400}
+]

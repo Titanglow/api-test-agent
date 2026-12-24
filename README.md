@@ -2,11 +2,11 @@
 
 OpenAPI 명세(`openapi.json`)를 넣으면 로컬 LLM이 정상·경계값·오류 테스트케이스를 만들고, pytest로 실행해 PASS/FAIL과 실패 원인을 리포트로 내보내는 API 테스트 에이전트입니다.
 
-> **현재 상태: 1단계 진행 중.** 테스트 대상인 가짜 쇼핑몰 API의 정상 버전과 버그 버전까지 동작합니다. 에이전트는 아직 구현 전입니다.
+> **현재 상태: 1단계 진행 중.** 명세 읽기부터 리포트까지 Mock 모드로 끝까지 동작합니다. 실제 LLM(Ollama) 연결과 성능 측정은 아직입니다.
 
 ## 무엇을
 
-명세를 읽는 것부터 리포트까지를 LangGraph 흐름 하나로 처리합니다. (구현 예정)
+명세를 읽는 것부터 리포트까지를 LangGraph 흐름 하나로 처리합니다.
 
 ```mermaid
 flowchart LR
@@ -16,7 +16,8 @@ flowchart LR
 ```
 
 - PASS/FAIL은 실행 결과로만 정합니다. LLM은 TC·코드 작성과 실패 원인 설명만 맡습니다.
-- 생성 실패, 실행 오류, 테스트 FAIL을 구분해서 표시합니다.
+- 생성 실패, 실행 오류, 테스트 FAIL을 구분해서 표시합니다. 결과가 기록되지 않은 테스트는 통과가 아니라 실행 오류로 셉니다.
+- 기대 상태 코드와 응답 필드를 확인하는 assert가 없는 테스트는 실행하지 않고 한 번 다시 만들게 합니다.
 - LLM이 만든 코드는 localhost의 가짜 서버에만 접속할 수 있게 제한합니다.
 
 ## 왜
@@ -32,6 +33,13 @@ API 테스트는 명세에 답이 있는데도 경계값과 오류 케이스를 
 | 코드 생성 성공률 | 측정 전 |
 | 엔드포인트 커버리지 | 측정 전 |
 
+지표는 실제 LLM을 연결한 뒤 측정합니다. 지금 있는 Mock 모드는 흐름이 끝까지 이어지는지 확인하는 용도입니다. 버그를 아는 상태에서 미리 적어 둔 TC 32개를 쓰므로 아래 숫자는 성능이 아닙니다.
+
+| Mock 모드 실행 | PASS | FAIL | 실행 오류 | 생성 실패 |
+|---|---|---|---|---|
+| 정상 버전 | 32 | 0 | 0 | 0 |
+| 버그 5개 버전 | 27 | 5 | 0 | 0 |
+
 ## 실행 방법
 
 Python 3.11 이상이 필요합니다. 아래는 Windows PowerShell 기준입니다. `python`이 2.x로 연결된 PC가 있어 가상환경은 `py -3`(설치된 가장 최신 Python 3)로 만듭니다.
@@ -42,13 +50,19 @@ cd api-test-agent
 py -3 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 
+
+.venv\Scripts\python -m agent                     # 에이전트: 정상 버전을 테스트
+.venv\Scripts\python -m agent --bugs all          # 에이전트: 버그 5개 버전을 테스트
+
 .venv\Scripts\python -m shop_api                  # 가짜 API 서버, 정상 버전 (127.0.0.1:8000)
 .venv\Scripts\python -m shop_api --bugs all       # 버그 5개를 모두 켠 버전
 .venv\Scripts\python -m pytest                    # 테스트
 .venv\Scripts\python -m shop_api.export_openapi   # openapi/openapi.json 다시 만들기
 ```
 
-서버를 켠 뒤 <http://127.0.0.1:8000/docs>에서 API를 직접 눌러 볼 수 있고, 명세는 <http://127.0.0.1:8000/openapi.json>에서 나옵니다.
+에이전트는 가짜 서버를 스스로 켜고 끄며, 결과를 `runs/날짜-시각/report.md`에 남깁니다. 같은 폴더에 생성된 코드(`generated/`), 실제로 실행한 코드(`tests/`), 로그가 함께 있습니다.
+
+API만 따로 보려면 서버를 켠 뒤 <http://127.0.0.1:8000/docs>에서 API를 직접 눌러 볼 수 있고, 명세는 <http://127.0.0.1:8000/openapi.json>에서 나옵니다.
 
 ## 테스트 대상: 가짜 쇼핑몰 API
 
@@ -83,7 +97,7 @@ py -3 -m venv .venv
 ```
 api-test-agent/
 ├─ shop_api/    가짜 쇼핑몰 API (테스트 대상)
-├─ agent/       LangGraph 에이전트 (구현 예정)
+├─ agent/       LangGraph 에이전트 (graph.py가 전체 흐름)
 ├─ openapi/     저장해 둔 명세 openapi.json (에이전트 입력)
 ├─ tests/       이 저장소의 pytest 테스트
 └─ docs/        진행 기록
@@ -93,7 +107,8 @@ api-test-agent/
 
 - [x] 가짜 쇼핑몰 API 정상 버전과 `openapi.json`
 - [x] 버그 5개를 심은 버전
-- [ ] 에이전트 흐름 (Mock 모드 → Ollama)
+- [x] 에이전트 흐름 (Mock 모드)
+- [ ] Ollama 연결
 - [ ] 결과표 측정과 리포트
 
 진행 기록: [docs/progress.md](docs/progress.md)

@@ -1,6 +1,7 @@
 """openapi.json을 읽어 엔드포인트 목록으로 바꾼다."""
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -10,7 +11,7 @@ METHODS = ("get", "post", "put", "patch", "delete")
 
 @dataclass(frozen=True)
 class Endpoint:
-    id: str  # operationId
+    id: str  # operationId. 함수와 파일 이름에 쓰므로 영문·숫자·_만 남긴다
     method: str  # 소문자
     path: str
     summary: str
@@ -41,7 +42,7 @@ def load_endpoints(path: Path) -> list[Endpoint]:
     root = json.loads(path.read_text(encoding="utf-8"))
     endpoints = [
         Endpoint(
-            id=operation["operationId"],
+            id=re.sub(r"\W", "_", operation["operationId"]),
             method=method,
             path=url,
             summary=operation.get("summary", ""),

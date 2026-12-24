@@ -1,0 +1,4 @@
+[
+  {"title": "담긴 상품 삭제", "kind": "normal", "steps": "삭제하면 장바구니에서 사라진다", "expected_status": 204},
+  {"title": "담기지 않은 상품", "kind": "error", "steps": "장바구니에 없으면 404", "expected_status": 404}
+]

@@ -1,0 +1,6 @@
+[
+  {"title": "정상 가입", "kind": "normal", "steps": "올바른 정보로 가입하면 id, email, name을 돌려준다", "expected_status": 201},
+  {"title": "비밀번호 최소 길이 8자", "kind": "boundary", "steps": "8자 비밀번호로 가입된다", "expected_status": 201},
+  {"title": "비밀번호 7자", "kind": "boundary", "steps": "최소 길이보다 짧으면 거절한다", "expected_status": 422},
+  {"title": "중복 이메일", "kind": "error", "steps": "같은 이메일로 두 번 가입하면 거절한다", "expected_status": 409}
+]

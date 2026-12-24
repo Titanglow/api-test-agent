@@ -1,0 +1,7 @@
+[
+  {"title": "상품 추가", "kind": "normal", "steps": "담은 수량과 line_total을 돌려준다", "expected_status": 201},
+  {"title": "같은 상품 다시 추가", "kind": "normal", "steps": "이미 담긴 상품이면 수량을 더한다", "expected_status": 201},
+  {"title": "수량 0", "kind": "boundary", "steps": "최솟값 1보다 작으면 거절한다", "expected_status": 422},
+  {"title": "재고 초과", "kind": "boundary", "steps": "재고보다 1개 많으면 거절한다", "expected_status": 409},
+  {"title": "없는 상품", "kind": "error", "steps": "없는 상품은 404", "expected_status": 404}
+]

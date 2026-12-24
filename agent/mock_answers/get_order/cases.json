@@ -1,0 +1,5 @@
+[
+  {"title": "내 주문 조회", "kind": "normal", "steps": "주문 직후 받은 내용과 같다", "expected_status": 200},
+  {"title": "없는 주문", "kind": "error", "steps": "없는 주문은 404", "expected_status": 404},
+  {"title": "다른 사람의 주문", "kind": "error", "steps": "다른 사용자의 주문은 404", "expected_status": 404}
+]

@@ -1,0 +1,7 @@
+[
+  {"title": "정상 주문", "kind": "normal", "steps": "합계와 배송지를 돌려준다", "expected_status": 201},
+  {"title": "재고 감소", "kind": "normal", "steps": "주문하면 상품 재고가 주문 수량만큼 줄어든다", "expected_status": 201},
+  {"title": "장바구니 비움", "kind": "normal", "steps": "주문하면 장바구니가 비워진다", "expected_status": 201},
+  {"title": "배송지 4자", "kind": "boundary", "steps": "최소 길이 5보다 짧으면 거절한다", "expected_status": 422},
+  {"title": "빈 장바구니", "kind": "error", "steps": "담은 상품이 없으면 거절한다", "expected_status": 400}
+]
