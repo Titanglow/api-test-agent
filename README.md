@@ -2,7 +2,7 @@
 
 OpenAPI 명세(`openapi.json`)를 넣으면 로컬 LLM이 정상·경계값·오류 테스트케이스를 만들고, pytest로 실행해 PASS/FAIL과 실패 원인을 리포트로 내보내는 API 테스트 에이전트입니다.
 
-> **현재 상태: 1단계 진행 중.** 명세 읽기부터 리포트와 채점까지 동작하고 Ollama 모델을 쓸 수 있습니다. 지금까지 가장 좋은 결과는 `qwen2.5-coder:14b`의 버그 발견 5/10입니다.
+> **현재 상태: 1단계 완료, 2단계(화면) 동작.** 명세 읽기부터 리포트와 채점까지 동작하고, 모델을 골라 실행하고 비교하는 화면이 있습니다. 지금까지 가장 좋은 결과는 `qwen2.5-coder:14b`의 버그 발견 5/10입니다.
 
 ## 무엇을
 
@@ -53,6 +53,18 @@ Mock 모드는 흐름이 끝까지 이어지는지 확인하는 용도입니다.
 | 정상 버전 | 32 | 0 | 0 | 0 |
 | 버그 10개를 모두 켠 버전 | 24 | 8 | 0 | 0 |
 
+## 화면
+
+실행, 결과, 비교 세 화면으로 나뉩니다. Ollama가 없으면 Mock 모드로 볼 수 있습니다.
+
+**비교:** 모델별 지표와 버그마다 찾았는지를 나란히 봅니다. 위 측정 결과가 `results/`에 들어 있어 모델을 돌리지 않아도 볼 수 있습니다.
+
+![비교 화면](docs/images/ui-compare.png)
+
+**결과:** 테스트마다 실패 내용과 실제로 실행한 코드를 봅니다. 아래는 Mock 모드에서 버그 두 개를 켜고 실행한 예입니다.
+
+![결과 화면](docs/images/ui-result.png)
+
 ## 실행 방법
 
 Python 3.11 이상이 필요합니다. 아래는 Windows PowerShell 기준입니다. `python`이 2.x로 연결된 PC가 있어 가상환경은 `py -3`(설치된 가장 최신 Python 3)로 만듭니다.
@@ -62,6 +74,8 @@ git clone https://github.com/Titanglow/api-test-agent.git
 cd api-test-agent
 py -3 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
+
+.venv\Scripts\python -m streamlit run ui/app.py   # 화면 (127.0.0.1:8501)
 
 .venv\Scripts\python -m agent                     # 에이전트: 정상 버전을 테스트
 .venv\Scripts\python -m agent --bugs all          # 에이전트: 버그를 모두 켠 버전을 테스트
@@ -127,6 +141,8 @@ API만 따로 보려면 서버를 켠 뒤 <http://127.0.0.1:8000/docs>에서 API
 api-test-agent/
 ├─ shop_api/    가짜 쇼핑몰 API (테스트 대상)
 ├─ agent/       LangGraph 에이전트 (graph.py가 전체 흐름)
+├─ ui/          Streamlit 화면
+├─ results/     화면에서 비교할 측정 기록
 ├─ openapi/     저장해 둔 명세 openapi.json (에이전트 입력)
 ├─ tests/       이 저장소의 pytest 테스트
 └─ docs/        진행 기록과 측정 기록
@@ -144,5 +160,9 @@ api-test-agent/
 - [x] 집 PC에서 모델 4개 비교 (최고 발견 3/5)
 - [x] 놓친 원인을 고치고 검증용 버그 5개 추가
 - [x] 검증용 버그까지 넣어 다시 측정 (14B 5/10, 30B 4/10)
+
+## 2단계 진행 상황
+
+- [x] 실행·결과·비교 화면 (Streamlit)
 
 진행 기록: [docs/progress.md](docs/progress.md)

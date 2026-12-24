@@ -1,0 +1,93 @@
+{
+  "model": "qwen3-coder:30b",
+  "llm_seconds": 294.9,
+  "counts": {
+    "PASS": 67,
+    "FAIL": 2,
+    "실행 오류": 18,
+    "생성 실패": 6
+  },
+  "bugs": {
+    "duplicate-signup": {
+      "found": true,
+      "tests": [
+        "test_signup_12"
+      ],
+      "note": ""
+    },
+    "max-price-exclusive": {
+      "found": false,
+      "tests": [],
+      "note": ""
+    },
+    "cart-total-ignores-quantity": {
+      "found": true,
+      "tests": [
+        "test_add_cart_item_01",
+        "test_add_cart_item_06",
+        "test_get_cart_03"
+      ],
+      "note": ""
+    },
+    "stock-not-reduced": {
+      "found": true,
+      "tests": [
+        "test_create_order_02"
+      ],
+      "note": ""
+    },
+    "order-visible-to-others": {
+      "found": false,
+      "tests": [],
+      "note": ""
+    },
+    "price-range-not-checked": {
+      "found": false,
+      "tests": [],
+      "note": ""
+    },
+    "last-stock-rejected": {
+      "found": false,
+      "tests": [],
+      "note": ""
+    },
+    "total-counts-page-only": {
+      "found": false,
+      "tests": [],
+      "note": ""
+    },
+    "cart-not-cleared": {
+      "found": true,
+      "tests": [
+        "test_create_order_02"
+      ],
+      "note": ""
+    },
+    "wrong-password-accepted": {
+      "found": false,
+      "tests": [],
+      "note": ""
+    }
+  },
+  "found": {
+    "기본": [
+      3,
+      5
+    ],
+    "검증": [
+      1,
+      5
+    ]
+  },
+  "false_alarms": 2,
+  "judged": 69,
+  "code_ok": 87,
+  "total": 93,
+  "covered": 9,
+  "endpoint_count": 9,
+  "record": {
+    "date": "2026-12-25",
+    "version": "81d286f",
+    "pc": "집 PC (RTX 4080)"
+  }
+}
