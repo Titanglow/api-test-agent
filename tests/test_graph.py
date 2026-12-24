@@ -156,6 +156,7 @@ def test_mock_fails_on_buggy_version_without_leaking_bug_names(tmp_path):
     }
     assert failed == {
         "signup_04", "list_products_02", "get_cart_02", "create_order_02", "get_order_03",
+        "list_products_04", "create_order_03", "login_02",
     }  # fmt: skip
     assert not [p for p in Spy.prompts if any(name in p for name in BUGS)]
     report = (tmp_path / "run" / "report.md").read_text(encoding="utf-8")

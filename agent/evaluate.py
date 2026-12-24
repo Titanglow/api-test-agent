@@ -11,7 +11,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from shop_api.bugs import BUGS
+from shop_api.bugs import BASIC, BUGS, HOLDOUT
 
 from .cli import add_common_options, open_llm, open_run_dir
 from .graph import FAIL, PASS, run_agent
@@ -35,8 +35,13 @@ def evaluate(llm: LLM, spec: Path, run_dir: Path) -> dict[str, Any]:
         "llm_seconds": baseline["llm_seconds"],
         "counts": counts,
         "bugs": bugs,
-        "found": sum(b["found"] for b in bugs.values()),
-        "bug_count": len(bugs),
+        "found": {
+            group: [
+                sum(bugs[i]["found"] for i, b in BUGS.items() if b.group == group),
+                sum(b.group == group for b in BUGS.values()),
+            ]
+            for group in (BASIC, HOLDOUT)
+        },
         "false_alarms": counts[FAIL],
         "judged": counts[PASS] + counts[FAIL],
         "code_ok": baseline["code_ok"],
@@ -67,7 +72,10 @@ def _run_with_bug(bug_id: str, passed: set[str], run_dir: Path) -> dict[str, Any
 
 def score_lines(scores: dict[str, Any]) -> list[tuple[str, str]]:
     return [
-        ("심은 버그 발견율", ratio(scores["found"], scores["bug_count"])),
+        *(
+            (f"심은 버그 발견율 ({group})", ratio(*found))
+            for group, found in scores["found"].items()
+        ),
         ("정상 기능 오신고율", ratio(scores["false_alarms"], scores["judged"])),
         ("코드 생성 성공률", ratio(scores["code_ok"], scores["total"])),
         ("엔드포인트 커버리지", ratio(scores["covered"], scores["endpoint_count"])),
@@ -86,14 +94,16 @@ def render(scores: dict[str, Any]) -> str:
         f"- 정상 버전 결과: {counts}",
         f"- LLM 답변에 걸린 시간: {scores['llm_seconds']:g}초",
         "- 오신고율의 분모는 정상 버전에서 PASS나 FAIL이 나온 테스트 수",
+        "- 기본: 지시문을 고칠 때 쓴 버그. 검증: 지시문을 고친 뒤 심은 버그",
         "",
-        "| 심은 버그 | 종류 | 발견 | 찾아낸 테스트 |",
-        "|---|---|---|---|",
+        "| 심은 버그 | 묶음 | 종류 | 발견 | 찾아낸 테스트 |",
+        "|---|---|---|---|---|",
     ]
     for bug_id, result in scores["bugs"].items():
         tests = ", ".join(f"`{t}`" for t in result["tests"]) or result["note"]
         found = "O" if result["found"] else "X"
-        lines.append(f"| `{bug_id}` | {BUGS[bug_id].kind} | {found} | {tests} |")
+        bug = BUGS[bug_id]
+        lines.append(f"| `{bug_id}` | {bug.group} | {bug.kind} | {found} | {tests} |")
     return "\n".join(lines) + "\n"
 
 

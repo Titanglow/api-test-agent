@@ -113,7 +113,11 @@ def create_app(bugs: Iterable[str] = ()) -> FastAPI:
         responses=errors(e401="이메일 또는 비밀번호가 틀림"),
     )
     async def login(body: LoginRequest) -> TokenResponse:
-        token = store.login(body.email.lower(), body.password)
+        token = store.login(
+            body.email.lower(),
+            body.password,
+            check_password="wrong-password-accepted" not in active,
+        )
         if token is None:
             raise HTTPException(401, "이메일 또는 비밀번호가 올바르지 않습니다")
         return TokenResponse(access_token=token, token_type="bearer")
@@ -134,7 +138,12 @@ def create_app(bugs: Iterable[str] = ()) -> FastAPI:
         page: Annotated[int, Query(ge=1)] = 1,
         size: Annotated[int, Query(ge=1, le=50)] = 10,
     ) -> ProductListResponse:
-        if min_price is not None and max_price is not None and min_price > max_price:
+        if (
+            min_price is not None
+            and max_price is not None
+            and min_price > max_price
+            and "price-range-not-checked" not in active
+        ):
             raise HTTPException(400, "min_price는 max_price보다 클 수 없습니다")
         found = [
             p
@@ -146,9 +155,9 @@ def create_app(bugs: Iterable[str] = ()) -> FastAPI:
         if "max-price-exclusive" in active and max_price is not None:
             found = [p for p in found if p.price != max_price]
         start = (page - 1) * size
-        return ProductListResponse(
-            items=found[start : start + size], total=len(found), page=page, size=size
-        )
+        items = found[start : start + size]
+        total = len(items if "total-counts-page-only" in active else found)
+        return ProductListResponse(items=items, total=total, page=page, size=size)
 
     @app.get(
         "/products/{product_id}",
@@ -189,7 +198,8 @@ def create_app(bugs: Iterable[str] = ()) -> FastAPI:
         if product is None:
             raise HTTPException(404, "상품을 찾을 수 없습니다")
         quantity = user.cart.get(product.id, 0) + body.quantity
-        if quantity > product.stock:
+        limit = product.stock - ("last-stock-rejected" in active)
+        if quantity > limit:
             raise HTTPException(409, "재고가 부족합니다")
         user.cart[product.id] = quantity
         return cart_response(user)
@@ -237,7 +247,8 @@ def create_app(bugs: Iterable[str] = ()) -> FastAPI:
             shipping_address=body.shipping_address,
         )
         store.orders[order.id] = Order(user_id=user.id, data=order)
-        user.cart.clear()
+        if "cart-not-cleared" not in active:
+            user.cart.clear()
         return order
 
     @app.get(

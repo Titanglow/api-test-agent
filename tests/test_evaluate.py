@@ -11,7 +11,7 @@ from shop_api.export_openapi import OUTPUT
 
 def test_mock_scores(tmp_path):
     scores = evaluate(MockLLM(), OUTPUT, tmp_path / "run")
-    assert (scores["found"], scores["bug_count"]) == (5, 5)
+    assert scores["found"] == {"기본": [5, 5], "검증": [3, 5]}
     assert (scores["false_alarms"], scores["judged"]) == (0, 32)
     assert {bug: r["tests"] for bug, r in scores["bugs"].items()} == {
         "duplicate-signup": ["test_signup_04"],
@@ -19,6 +19,11 @@ def test_mock_scores(tmp_path):
         "cart-total-ignores-quantity": ["test_get_cart_02"],
         "stock-not-reduced": ["test_create_order_02"],
         "order-visible-to-others": ["test_get_order_03"],
+        "price-range-not-checked": ["test_list_products_04"],
+        "last-stock-rejected": [],
+        "total-counts-page-only": [],
+        "cart-not-cleared": ["test_create_order_03"],
+        "wrong-password-accepted": ["test_login_02"],
     }
     text = (tmp_path / "run" / "evaluation.md").read_text(encoding="utf-8")
     assert "LLM의 성능이 아닙니다" in text
@@ -39,7 +44,7 @@ class WrongLLM(MockLLM):
 def test_wrong_test_is_a_false_alarm_not_a_discovery(tmp_path):
     scores = evaluate(WrongLLM(), OUTPUT, tmp_path / "run")
     assert (scores["false_alarms"], scores["judged"]) == (1, 4)
-    assert scores["found"] == 0
+    assert scores["found"] == {"기본": [0, 5], "검증": [0, 5]}
 
 
 def test_no_usable_answers(tmp_path):
@@ -48,7 +53,8 @@ def test_no_usable_answers(tmp_path):
             raise LLMError("답 없음")
 
     scores = evaluate(Silent(), OUTPUT, tmp_path / "run")
-    assert (scores["found"], scores["judged"], scores["covered"]) == (0, 0, 0)
+    assert (scores["judged"], scores["covered"]) == (0, 0)
+    assert scores["found"] == {"기본": [0, 5], "검증": [0, 5]}
 
 
 @pytest.mark.parametrize("module", ["agent", "agent.evaluate"])

@@ -64,12 +64,15 @@ class Store:
         self.users[email] = user
         return user
 
-    def login(self, email: str, password: str) -> str | None:
+    def login(
+        self, email: str, password: str, check_password: bool = True
+    ) -> str | None:
         """성공하면 새 토큰을, 실패하면 None을 돌려준다."""
         user = self.users.get(email)
-        if user is None or not secrets.compare_digest(
-            user.password_hash, _hash(password, user.salt)
-        ):
+        if user is None:
+            return None
+        correct = secrets.compare_digest(user.password_hash, _hash(password, user.salt))
+        if not correct and check_password:
             return None
         token = secrets.token_urlsafe(24)
         self.tokens[token] = user

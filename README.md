@@ -26,7 +26,7 @@ API 테스트는 명세에 답이 있는데도 경계값과 오류 케이스를 
 
 ## 결과
 
-집 PC(RTX 4080)에서 같은 코드로 모델만 바꿔 잰 결과입니다(2026-12-24~25).
+집 PC(RTX 4080)에서 같은 코드로 모델만 바꿔, 기본 버그 5개로 잰 결과입니다(2026-12-24~25).
 
 | 모델 | 심은 버그 발견율 | 정상 기능 오신고율 | 코드 생성 성공률 | 엔드포인트 커버리지 |
 |---|---|---|---|---|
@@ -49,7 +49,7 @@ Mock 모드는 흐름이 끝까지 이어지는지 확인하는 용도입니다.
 | Mock 모드 실행 | PASS | FAIL | 실행 오류 | 생성 실패 |
 |---|---|---|---|---|
 | 정상 버전 | 32 | 0 | 0 | 0 |
-| 버그 5개 버전 | 27 | 5 | 0 | 0 |
+| 버그 10개를 모두 켠 버전 | 24 | 8 | 0 | 0 |
 
 ## 실행 방법
 
@@ -62,13 +62,13 @@ py -3 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 
 .venv\Scripts\python -m agent                     # 에이전트: 정상 버전을 테스트
-.venv\Scripts\python -m agent --bugs all          # 에이전트: 버그 5개 버전을 테스트
+.venv\Scripts\python -m agent --bugs all          # 에이전트: 버그를 모두 켠 버전을 테스트
 
 .venv\Scripts\python -m agent --model qwen2.5-coder:14b            # Ollama 모델로 실행
 .venv\Scripts\python -m agent.evaluate --model qwen2.5-coder:14b   # 심은 버그로 채점
 
 .venv\Scripts\python -m shop_api                  # 가짜 API 서버, 정상 버전 (127.0.0.1:8000)
-.venv\Scripts\python -m shop_api --bugs all       # 버그 5개를 모두 켠 버전
+.venv\Scripts\python -m shop_api --bugs all       # 버그를 모두 켠 버전
 .venv\Scripts\python -m pytest                    # 테스트
 .venv\Scripts\python -m shop_api.export_openapi   # openapi/openapi.json 다시 만들기
 ```
@@ -95,7 +95,9 @@ API만 따로 보려면 서버를 켠 뒤 <http://127.0.0.1:8000/docs>에서 API
 
 회사 코드나 데이터는 쓰지 않았고, 상품과 규칙은 모두 직접 만든 것입니다.
 
-### 심은 버그 5개
+### 심은 버그 10개
+
+**기본 5개**는 결과를 보면서 지시문을 고칠 때 쓴 버그입니다.
 
 | 이름 | 종류 | 엔드포인트 | 명세대로라면 | 버그 버전 |
 |---|---|---|---|---|
@@ -104,6 +106,16 @@ API만 따로 보려면 서버를 켠 뒤 <http://127.0.0.1:8000/docs>에서 API
 | `cart-total-ignores-quantity` | 계산 | GET `/cart`, POST `/cart/items` | 합계는 단가 × 수량의 합 | 수량을 무시 |
 | `stock-not-reduced` | 상태 변경 | POST `/orders` | 주문하면 재고 감소 | 그대로 |
 | `order-visible-to-others` | 권한 | GET `/orders/{order_id}` | 남의 주문은 404 | 200으로 조회됨 |
+
+**검증 5개**는 지시문을 다 고친 뒤에 심었습니다. 기본 5개에만 맞춰진 것은 아닌지 확인하는 용도이며, 채점 결과에 발견율을 따로 표시합니다.
+
+| 이름 | 종류 | 엔드포인트 | 명세대로라면 | 버그 버전 |
+|---|---|---|---|---|
+| `price-range-not-checked` | 오류 처리 | GET `/products` | 최저가가 최고가보다 크면 400 | 200 |
+| `last-stock-rejected` | 경계값 | POST `/cart/items` | 재고와 같은 수량까지 담김 | 409 |
+| `total-counts-page-only` | 계산 | GET `/products` | `total`은 전체 상품 수 | 현재 페이지의 상품 수 |
+| `cart-not-cleared` | 상태 변경 | POST `/orders` | 주문하면 장바구니가 비워짐 | 그대로 |
+| `wrong-password-accepted` | 권한 | POST `/auth/login` | 비밀번호가 틀리면 401 | 토큰을 줌 |
 
 `--bugs max-price-exclusive`처럼 이름을 주면 하나씩 켤 수 있습니다. 버그를 켜도 `openapi.json`은 정상 버전과 같으므로, 에이전트는 명세와 실제 응답의 차이로만 버그를 찾아야 합니다.
 
@@ -128,6 +140,7 @@ api-test-agent/
 - [x] 생성 실패 원인을 고치고 2회차 측정 (발견 0/5, 코드 생성 성공률 96%)
 - [x] 확인할 항목을 뽑아 주고 3회차 측정 (발견 0/5)
 - [x] 집 PC에서 모델 4개 비교 (최고 발견 3/5)
-- [ ] 새 버그로 다시 검증하기
+- [x] 놓친 원인을 고치고 검증용 버그 5개 추가
+- [ ] 검증용 버그까지 넣어 다시 측정
 
 진행 기록: [docs/progress.md](docs/progress.md)

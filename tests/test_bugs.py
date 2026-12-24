@@ -58,6 +58,31 @@ def other_users_order(client):
     return client.get(f"/orders/{order_id}", headers=other).status_code
 
 
+def reversed_price_range(client):
+    return client.get("/products", params={"min_price": 2, "max_price": 1}).status_code
+
+
+def all_remaining_stock(client):
+    body = {"product_id": 6, "quantity": 5}
+    return client.post("/cart/items", json=body, headers=auth(client)).status_code
+
+
+def total_on_last_page(client):
+    return client.get("/products", params={"page": 2}).json()["total"]
+
+
+def cart_after_order(client):
+    h = auth(client)
+    order(client, h)
+    return len(client.get("/cart", headers=h).json()["items"])
+
+
+def wrong_password(client):
+    signup(client, "a@example.com")
+    body = {"email": "a@example.com", "password": "wrong-password"}
+    return client.post("/auth/login", json=body).status_code
+
+
 # 버그 이름: (probe, 정상 결과, 버그 결과)
 PROBES = {
     "duplicate-signup": (duplicate_signup, 409, 201),
@@ -65,6 +90,11 @@ PROBES = {
     "cart-total-ignores-quantity": (cart_total, (45000, 45000), (15000, 15000)),
     "stock-not-reduced": (stock_after_order, 97, 100),
     "order-visible-to-others": (other_users_order, 404, 200),
+    "price-range-not-checked": (reversed_price_range, 400, 200),
+    "last-stock-rejected": (all_remaining_stock, 201, 409),
+    "total-counts-page-only": (total_on_last_page, 12, 2),
+    "cart-not-cleared": (cart_after_order, 0, 1),
+    "wrong-password-accepted": (wrong_password, 401, 200),
 }
 
 
