@@ -229,3 +229,13 @@ def test_order_of_another_user_is_hidden(client):
     add(client, a, 1, 1)
     order_id = client.post("/orders", json=ADDRESS, headers=a).json()["id"]
     assert client.get(f"/orders/{order_id}", headers=b).status_code == 404
+
+
+def test_reset_restores_initial_state(client):
+    h = auth(client)
+    add(client, h, 1, 2)
+    client.post("/orders", json=ADDRESS, headers=h)
+    assert client.post("/__reset").status_code == 204
+    assert client.get("/products/1").json()["stock"] == 100
+    assert client.get("/cart", headers=h).status_code == 401
+    assert client.post("/auth/signup", json=USER).json()["id"] == 1

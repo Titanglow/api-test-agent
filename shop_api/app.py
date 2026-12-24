@@ -257,4 +257,9 @@ def create_app(bugs: Iterable[str] = ()) -> FastAPI:
             raise HTTPException(404, "주문을 찾을 수 없습니다")
         return order.data
 
+    @app.post("/__reset", status_code=204, include_in_schema=False)
+    async def reset() -> None:
+        """테스트마다 같은 상태에서 시작하도록 초기화한다. 명세에는 없다."""
+        store.reset()
+
     return app

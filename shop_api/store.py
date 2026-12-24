@@ -50,6 +50,9 @@ def _initial_products() -> dict[int, Product]:
 
 class Store:
     def __init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
         self.products = _initial_products()
         self.users: dict[str, User] = {}  # email -> User
         self.tokens: dict[str, User] = {}
