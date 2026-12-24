@@ -108,6 +108,7 @@ def test_good_code_passes(code):
         ("client.get(", "client.post(", "호출하지 않음"),
         ("(client)", "(client, tmp_path)", "인자는"),
         ("test_get_product_01", "test_other", "테스트 함수가 없음"),
+        ('/1")', '/1", headers=new_user())', "함수 인자로 받지 않음"),
         ("def ", "@skip\ndef ", "데코레이터"),
         ("def ", "def (", "문법 오류"),
         ("    assert", "    return\n    assert", "return"),

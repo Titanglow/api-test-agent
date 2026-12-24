@@ -200,6 +200,9 @@ def _check_function(
         or arguments.defaults
     ):
         problems.append(f"인자는 {', '.join(sorted(FIXTURES))}만 쓸 수 있음")
+    used = {n.id for n in ast.walk(function) if isinstance(n, ast.Name)}
+    if missing := sorted((used & FIXTURES) - names):
+        problems.append(f"{', '.join(missing)}을(를) 함수 인자로 받지 않음")
     if function.decorator_list:
         problems.append("데코레이터는 쓸 수 없음")
     if any(isinstance(n, ast.Return) for n in ast.walk(function)):

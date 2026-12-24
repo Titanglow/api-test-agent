@@ -79,8 +79,54 @@ def describe(endpoint: Endpoint, brief: bool = False) -> str:
             continue
         schema = _json_schema(response)
         fields = f" {_schema(schema)}" if schema else ""
-        lines.append(f"  응답 {status} {response.get('description', '')}:{fields}")
+        lines.append(f"  응답 {status} {_meaning(status, response)}:{fields}")
     return "\n".join(lines)
+
+
+def checklist(endpoint: Endpoint) -> list[str]:
+    """명세에 적힌 규칙을 하나씩 확인할 항목으로 뽑는다. LLM이 빠뜨리지 않게 하기 위해서다.
+
+    명세에 있는 글자만 옮기며, 특정 API에만 맞춘 항목은 넣지 않는다.
+    """
+    operation = endpoint.detail
+    items = ["올바른 요청의 응답 필드"]
+    items += [
+        f"규칙: {text.strip().rstrip('.')}"
+        for text in operation.get("description", "").split(". ")
+        if text.strip()
+    ]
+    for status, response in operation["responses"].items():
+        if status.startswith("2"):
+            items += [f"응답 값: {x}" for x in _described_fields(_json_schema(response))]
+    inputs = [
+        _field(p["name"], p["schema"] | {"description": p.get("description", "")}, True)
+        for p in operation.get("parameters", [])
+    ]
+    body = _json_schema(operation.get("requestBody", {}))
+    inputs += [_field(k, v, True) for k, v in body.get("properties", {}).items()]
+    items += [f"입력값 경계: {x}" for x in inputs if "(" in x]
+    items += [
+        f"오류 {status}: {_meaning(status, response)}"
+        for status, response in operation["responses"].items()
+        if status.startswith("4") and status != "422"
+    ]
+    return items
+
+
+def _described_fields(schema: dict[str, Any]) -> list[str]:
+    """설명이 붙은 응답 필드. 목록 안의 필드도 찾는다."""
+    found = []
+    for name, field in schema.get("properties", {}).items():
+        if field.get("description"):
+            found.append(f"{name} = {field['description']}")
+        found += _described_fields(field.get("items", field))
+    return found
+
+
+def _meaning(status: str, response: dict[str, Any]) -> str:
+    text = response.get("description", "")
+    # FastAPI가 자동으로 붙이는 문구라 작은 모델이 뜻을 놓친다.
+    return "입력값이 형식이나 제한을 어김" if text == "Validation Error" else text
 
 
 def _json_schema(node: dict[str, Any]) -> dict[str, Any]:

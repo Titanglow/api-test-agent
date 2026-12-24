@@ -73,7 +73,7 @@ class OllamaLLM:
         self,
         model: str,
         url: str,
-        num_ctx: int = 8192,
+        num_ctx: int = 12288,
         timeout: float = 600,
         transport: httpx.BaseTransport | None = None,
     ) -> None:

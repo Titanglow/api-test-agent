@@ -10,18 +10,20 @@ Ollama는 앞부분이 같으면 다시 읽지 않으므로 CPU에서 시간이 
 import json
 
 from .cases import MAX_CASES, Case
-from .spec import Endpoint, describe
+from .spec import Endpoint, checklist, describe
 
 CASES_RULES = f"""당신은 API 테스트 설계자입니다. 명세만 보고 테스트케이스(TC)를 만듭니다.
 
 [규칙]
 - 맨 아래 [대상] API 하나만 확인합니다. 다른 API는 준비나 확인에만 씁니다.
-- 서로 다른 것을 확인하는 TC를 3~{MAX_CASES}개 만듭니다. 개수를 채우려고 비슷한 TC를 넣지 않습니다.
+- 맨 아래 [확인할 항목]마다 TC를 하나씩 만듭니다. 최대 {MAX_CASES}개입니다. 항목에 없는 TC는 넣지 않습니다.
 - normal: 올바른 요청. 설명에 적힌 계산, 상태 변화도 확인합니다.
-- boundary: 최소·최대·길이 제한과 정확히 같은 값, 그리고 바로 바깥 값.
+- boundary: 제한과 정확히 같은 값이 되는지, 또는 바로 바깥 값이 거절되는지. 입력값 제한을 어기면 422입니다.
+- "이상", "이하"처럼 범위를 고르는 값은 실제 데이터와 정확히 같은 값을 넣어 그 데이터가 포함되는지 확인합니다.
 - error: 명세의 오류 응답마다 그 상황을 실제로 만드는 요청.
 - expected_status는 [대상]이 돌려주는 상태 코드입니다. 명세에 없는 동작이나 오류 문구는 추측하지 않습니다.
-- title과 steps는 한국어로 짧게 씁니다. steps에는 준비, 보낼 값, 확인할 필드를 적습니다.
+- title과 steps는 한국어로 짧게 씁니다. steps에는 준비(먼저 부를 API), 보낼 값, 확인할 필드를 적습니다.
+- 긴 값은 직접 쓰지 말고 "65자"처럼 길이로 적습니다.
 
 [답변 형식] JSON만 답합니다.
 {{"cases": [{{"title": "제목 최대 길이", "kind": "boundary", "steps": "title을 20자로 보내고 응답의 title이 같은지 확인", "expected_status": 201}}]}}
@@ -34,7 +36,9 @@ CODE_RULES = """당신은 pytest 작성자입니다. TC마다 테스트 함수�
 - client.get/post/put/patch/delete에 "/"로 시작하는 경로를 넘깁니다.
 - new_user()는 새 사용자로 가입하고 로그인한 뒤 인증 헤더(dict)를 돌려줍니다. headers=에 그대로 넘깁니다.
   같은 사용자로 계속 요청하려면 변수에 담아 씁니다. 다시 부르면 다른 사용자가 됩니다.
-- 테스트마다 서버가 처음 상태로 돌아갑니다. 필요한 데이터는 테스트 안에서 만듭니다.
+- 로그인하지 않은 상황은 headers를 넘기지 않습니다.
+- 테스트마다 서버가 처음 상태로 돌아가 사용자가 만든 데이터가 하나도 없습니다. 대상 API를 부르기 전에 필요한 데이터를 다른 API로 먼저 만듭니다.
+- 계산 결과는 응답에 있는 다른 필드로 계산해 비교합니다. 상태 변화는 호출 전과 후에 조회한 값을 비교합니다.
 - 함수마다 r.status_code == 기대값과 r.json()의 필드를 모두 assert합니다. 204는 본문이 없어 상태 코드만 확인합니다.
 - 오류 응답은 "detail"이 있는지만 확인합니다. 오류 문구는 명세에 없으므로 비교하지 않습니다.
 - 상품 이름이나 가격처럼 명세에 없는 값은 추측하지 말고, 먼저 조회한 값과 비교합니다.
@@ -68,7 +72,19 @@ def test_create_note_04(client, new_user):
     after = client.get("/notes/count", headers=headers).json()["count"]
     assert after == before + 1
     assert r.json()["title"] == "메모"
+
+
+def test_delete_note_01(client, new_user):
+    owner = new_user()
+    note = client.post("/notes", json={"title": "메모"}, headers=owner).json()
+    r = client.delete(f"/notes/{note['id']}", headers=new_user())
+    assert r.status_code == 403
+    assert "detail" in r.json()
 """
+
+
+def _bullets(items: list[str]) -> str:
+    return "\n".join(f"- {x}" for x in items)
 
 
 def _all(endpoints: list[Endpoint]) -> str:
@@ -96,6 +112,9 @@ def cases_prompt(endpoint: Endpoint, endpoints: list[Endpoint]) -> str:
 [대상]
 {describe(endpoint)}
 
+[확인할 항목]
+{_bullets(checklist(endpoint))}
+
 {endpoint.label}의 TC를 JSON으로 답하세요.
 """
 
@@ -118,7 +137,7 @@ def code_prompt(
 {_case_list(cases)}
 """
     if problems:
-        listed = "\n".join(f"- {p}" for p in problems)
+        listed = _bullets(problems)
         text += f"\n[이전 코드]\n{previous}\n[이전 코드에서 반드시 고칠 점]\n{listed}\n"
     names = ", ".join(c.function for c in cases)
     return text + f"\n함수 {names}를 모두 담은 Python 코드를 답하세요.\n"

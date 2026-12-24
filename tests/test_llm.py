@@ -6,10 +6,10 @@ import os
 import httpx
 import pytest
 
-from agent.cases import answer_schema
+from agent.cases import MAX_CASES, answer_schema
 from agent.llm import LLMError, OllamaLLM, RecordingLLM
 from agent.prompts import cases_prompt
-from agent.spec import describe, load_endpoints
+from agent.spec import checklist, describe, load_endpoints
 from shop_api.export_openapi import OUTPUT
 
 ENDPOINTS = {e.id: e for e in load_endpoints(OUTPUT)}
@@ -45,7 +45,7 @@ def test_request_uses_model_and_schema():
         (httpx.Response(200, json={}), "읽을 수 없음"),
         (answer("  "), "빈 답변"),
         (answer("반쪽", done_reason="length"), "잘림"),
-        (answer("반쪽", prompt_eval_count=8000, eval_count=192), "잘림"),
+        (answer("반쪽", prompt_eval_count=8000, eval_count=4288), "잘림"),
     ],
 )
 def test_bad_answers_become_errors(response, reason):
@@ -114,6 +114,15 @@ def test_description_keeps_rules_and_limits():
     assert "로그인 필요" in describe(ENDPOINTS["get_cart"])
     assert "재고가 줄고 장바구니가 비워진다" in describe(ENDPOINTS["create_order"])
     assert "다른 사람의 주문" in describe(ENDPOINTS["get_order"])
+
+
+def test_checklist_lists_every_rule_in_the_spec():
+    order = " / ".join(checklist(ENDPOINTS["create_order"]))
+    for text in ("재고가 줄고", "모든 line_total의 합", "최소 길이 5", "오류 400: 장바구니가 비어"):
+        assert text in order
+    products = checklist(ENDPOINTS["list_products"])
+    assert "입력값 경계: max_price: integer 또는 null (최소 0, 이 값 이하)" in products
+    assert all(len(checklist(e)) <= MAX_CASES for e in ENDPOINTS.values())
 
 
 def test_prompt_is_short_enough_for_small_models():
