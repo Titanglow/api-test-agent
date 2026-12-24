@@ -106,9 +106,16 @@ def checklist(endpoint: Endpoint) -> list[str]:
     inputs += [_field(k, v, True) for k, v in body.get("properties", {}).items()]
     items += [f"입력값 경계: {x}" for x in inputs if "(" in x]
     items += [
-        f"오류 {status}: {_meaning(status, response)}"
+        f"범위 조건: {p['name']} = {p['description']}. 실제 항목의 값과 정확히 같은 값을 넣을 때"
+        for p in operation.get("parameters", [])
+        if any(word in p.get("description", "") for word in RANGE_WORDS)
+    ]
+    # "A이거나 B"는 서로 다른 상황이라 나눈다. 묶어 두면 쉬운 쪽 하나만 확인한다.
+    items += [
+        f"오류 {status}: {situation}"
         for status, response in operation["responses"].items()
         if status.startswith("4") and status != "422"
+        for situation in _meaning(status, response).split("이거나 ")
     ]
     return items
 
@@ -133,6 +140,7 @@ def _json_schema(node: dict[str, Any]) -> dict[str, Any]:
     return node.get("content", {}).get("application/json", {}).get("schema", {})
 
 
+RANGE_WORDS = ("이상", "이하", "초과", "미만")
 LIMITS = {
     "minimum": "최소",
     "maximum": "최대",

@@ -37,6 +37,8 @@ CODE_RULES = """당신은 pytest 작성자입니다. TC마다 테스트 함수�
 - new_user()는 새 사용자로 가입하고 로그인한 뒤 인증 헤더(dict)를 돌려줍니다. headers=에 그대로 넘깁니다.
   같은 사용자로 계속 요청하려면 변수에 담아 씁니다. 다시 부르면 다른 사용자가 됩니다.
 - [전체 API]에 있는 메서드와 주소만 부릅니다. 만드는 API가 없는 데이터는 서버에 이미 있으니, 목록을 조회해 골라 씁니다.
+- 검색 조건이나 범위에 넣을 값은 지어내지 않습니다. 조건 없이 먼저 조회해 실제 항목을 하나 고르고, 그 항목의 값을 조건에 넣은 뒤 결과에 그 항목이 있는지 확인합니다. 결과가 비어 있으면 아무것도 확인하지 못한 것입니다.
+- "다른 사람의 것"인 상황은 한 사용자가 실제로 만든 데이터의 id를 다른 new_user()로 요청해 만듭니다. 없는 id로 대신하지 않습니다.
 - "이미 있음", "중복"인 상황은 같은 요청을 먼저 한 번 보내서 만듭니다.
 - 파이썬 문법만 씁니다. 긴 글자는 "a" * 65처럼 만듭니다.
 - 로그인하지 않은 상황은 headers를 넘기지 않습니다.
@@ -75,6 +77,15 @@ def test_create_note_04(client, new_user):
     after = client.get("/notes/count", headers=headers).json()["count"]
     assert after == before + 1
     assert r.json()["title"] == "메모"
+
+
+def test_list_notes_01(client, new_user):
+    headers = new_user()
+    client.post("/notes", json={"title": "메모"}, headers=headers)
+    note = client.get("/notes", headers=headers).json()["notes"][0]
+    r = client.get("/notes", params={"written_after": note["written_at"]}, headers=headers)
+    assert r.status_code == 200
+    assert note["id"] in [n["id"] for n in r.json()["notes"]]
 
 
 def test_delete_note_01(client, new_user):

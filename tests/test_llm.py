@@ -120,7 +120,12 @@ def test_checklist_lists_every_rule_in_the_spec():
     order = " / ".join(checklist(ENDPOINTS["create_order"]))
     for text in ("재고가 줄고", "모든 line_total의 합", "최소 길이 5", "오류 400: 장바구니가 비어"):
         assert text in order
+    assert [x for x in checklist(ENDPOINTS["get_order"]) if "404" in x] == [
+        "오류 404: 없는 주문",
+        "오류 404: 다른 사람의 주문",
+    ]
     products = checklist(ENDPOINTS["list_products"])
+    assert sum(x.startswith("범위 조건") for x in products) == 2
     assert "입력값 경계: max_price: integer 또는 null (최소 0, 이 값 이하)" in products
     assert all(len(checklist(e)) <= MAX_CASES for e in ENDPOINTS.values())
 
