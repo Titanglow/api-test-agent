@@ -8,6 +8,7 @@ from typing import Any, Literal, Protocol
 import httpx
 
 Kind = Literal["cases", "code", "explain"]
+RETRY_TEMPERATURE = 0.5
 
 
 class LLMError(RuntimeError):
@@ -61,7 +62,11 @@ class MockLLM:
 
 
 class OllamaLLM:
-    """Ollama 서버에 묻는다. 같은 모델이면 되도록 같은 답이 나오게 온도를 0으로 둔다."""
+    """Ollama 서버에 묻는다.
+
+    같은 모델이면 되도록 같은 답이 나오게 온도를 0으로 둔다. 다시 만들 때만 온도를 올린다.
+    0으로 두면 틀린 답을 글자까지 똑같이 되풀이하기 때문이다. seed는 고정한다.
+    """
 
     def __init__(
         self,
@@ -103,7 +108,11 @@ class OllamaLLM:
             "messages": [{"role": "user", "content": prompt}],
             "stream": False,
             "think": False,
-            "options": {"temperature": 0, "seed": 0, "num_ctx": self.num_ctx},
+            "options": {
+                "temperature": 0 if attempt == 1 else RETRY_TEMPERATURE,
+                "seed": attempt,
+                "num_ctx": self.num_ctx,
+            },
         }
         if schema:
             body["format"] = schema

@@ -52,6 +52,45 @@ class CheckResult:
         ]
 
 
+def clean_code(code: str) -> str:
+    """이미 제공하는 것을 다시 만든 부분만 지운다. 테스트가 확인하는 내용은 바꾸지 않는다.
+
+    - client, new_user를 다시 정의한 함수
+    - 인자의 타입 표시와, 그것을 지우면 아무 데도 쓰지 않는 import
+    고칠 것이 없으면 원래 글자를 그대로 돌려준다.
+    """
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError):
+        return code
+    changed = False
+    body = [
+        n for n in tree.body if not (isinstance(n, ast.FunctionDef) and n.name in FIXTURES)
+    ]
+    if len(body) != len(tree.body):
+        tree.body, changed = body, True
+    for node in ast.walk(tree):
+        if isinstance(node, ast.arg) and node.annotation:
+            node.annotation, changed = None, True
+        elif isinstance(node, ast.FunctionDef) and node.returns:
+            node.returns, changed = None, True
+
+    used = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+    kept: list[ast.stmt] = []
+    for node in tree.body:
+        if isinstance(node, ast.Import | ast.ImportFrom):
+            names = [
+                a for a in node.names if (a.asname or a.name).split(".")[0] in used
+            ]
+            if len(names) != len(node.names):
+                node.names, changed = names, True
+            if not names:
+                continue
+        kept.append(node)
+    tree.body = kept
+    return ast.unparse(tree) + "\n" if changed else code
+
+
 def check_code(code: str, cases: list[Case], endpoint: Endpoint) -> CheckResult:
     try:
         tree = ast.parse(code)
@@ -181,6 +220,12 @@ def _check_function(
         derived = _names_from_body(function)
         if not any(_checks_body(c, derived) for c in checks):
             problems.append("응답 필드를 확인하는 assert가 없음")
+        if case.expected_status >= 400 and any(
+            _compares_error_text(c, derived) for c in checks
+        ):
+            problems.append(
+                "명세에 없는 오류 문구를 비교함. 'detail'이 있는지만 확인해야 함"
+            )
     return problems
 
 
@@ -262,3 +307,28 @@ def _checks_body(test: ast.expr, derived: set[str]) -> bool:
     if not _uses_body(test, derived):
         return False
     return any(isinstance(n, ast.Compare | ast.Subscript) for n in ast.walk(test))
+
+
+def _compares_error_text(test: ast.expr, derived: set[str]) -> bool:
+    """오류 응답의 값을 글자와 비교하는가. 오류 위치(loc)와 필드가 있는지 보는 것은 괜찮다."""
+    if not isinstance(test, ast.Compare) or not _uses_body(test, derived):
+        return False
+    sides = [test.left, *test.comparators]
+    texts = {
+        n.value for n in ast.walk(test) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+    }
+    if "loc" in texts:
+        return False
+    if isinstance(test.ops[0], ast.Eq):
+        return any(
+            not _uses_body(side, derived)
+            and any(isinstance(n, ast.Constant) and isinstance(n.value, str) for n in ast.walk(side))
+            for side in sides
+        )
+    # "문구" in r.json()["detail"]은 문구 비교, "detail" in r.json()은 필드 확인이다.
+    return (
+        isinstance(test.ops[0], ast.In)
+        and isinstance(test.left, ast.Constant)
+        and isinstance(test.left.value, str)
+        and any(isinstance(n, ast.Subscript) for n in ast.walk(test.comparators[0]))
+    )

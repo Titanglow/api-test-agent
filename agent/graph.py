@@ -9,7 +9,7 @@ from langgraph.graph import END, START, StateGraph
 
 from . import prompts
 from .cases import Case, answer_schema, parse_cases, strip_fence
-from .checker import CheckResult, check_code, keep_functions
+from .checker import CheckResult, check_code, clean_code, keep_functions
 from .llm import LLM, LLMError, RecordingLLM
 from .report import write_report
 from .runner import ServerError, run_tests, shop_server
@@ -90,7 +90,7 @@ def build_graph(llm: LLM, spec: Path, run_dir: Path, bugs: Sequence[str]) -> Sta
                 problems=previous.messages() if previous else None,
             )
             try:
-                code[e.id] = strip_fence(llm.ask("code", e.id, attempt, prompt)) + "\n"
+                answer = strip_fence(llm.ask("code", e.id, attempt, prompt)) + "\n"
             except LLMError as error:
                 # 이전 답이 있으면 그 답과 검사 결과를 그대로 둔다.
                 if previous is None or not code.get(e.id):
@@ -98,7 +98,8 @@ def build_graph(llm: LLM, spec: Path, run_dir: Path, bugs: Sequence[str]) -> Sta
                     checks[e.id] = CheckResult(file_problems=[str(error)])
                 continue
             checks.pop(e.id, None)
-            _save(run_dir / "generated" / f"{e.id}_{attempt}.py", code[e.id])
+            _save(run_dir / "generated" / f"{e.id}_{attempt}.py", answer)
+            code[e.id] = clean_code(answer)
         return {"attempt": attempt, "code": code, "checks": checks}
 
     def check(state: State) -> State:

@@ -1,7 +1,7 @@
 import pytest
 
 from agent.cases import Case, parse_cases, strip_fence
-from agent.checker import check_code, keep_functions
+from agent.checker import check_code, clean_code, keep_functions
 from agent.spec import Endpoint, load_endpoints
 from shop_api.export_openapi import OUTPUT
 
@@ -162,3 +162,64 @@ def test_keep_functions_drops_only_rejected_tests():
     assert "import json" in code
     assert "test_get_product_01" in code
     assert "test_get_product_02" not in code
+
+
+# --- 이미 제공하는 것을 다시 만든 코드 정리 ---
+
+REDEFINED = """
+import pytest
+from httpx import Client
+
+@pytest.fixture
+def new_user(client: Client):
+    return lambda: {}
+
+def test_get_product_01(client: Client) -> None:
+    r = client.get("/products/1")
+    assert r.status_code == 200
+    assert r.json()["id"] == 1
+"""
+
+
+def test_clean_code_removes_only_redefinitions():
+    assert "허용하지 않은" in problems(REDEFINED)
+    cleaned = clean_code(REDEFINED)
+    assert problems(cleaned) == ""
+    assert "httpx" not in cleaned
+    assert "new_user" not in cleaned
+    assert 'assert r.status_code == 200' in cleaned
+
+
+def test_clean_code_leaves_good_or_broken_code_alone():
+    assert clean_code(GOOD) == GOOD
+    assert clean_code("def (") == "def ("
+
+
+@pytest.mark.parametrize(
+    "line", ["client = Client()", "import os; os.getcwd()", "x = Client"]
+)
+def test_clean_code_does_not_hide_forbidden_use(line):
+    code = REDEFINED.replace("    r = ", f"    {line}\n    r = ", 1)
+    assert check_code(clean_code(code), [CASE], ENDPOINT).file_problems
+
+
+# --- 오류 문구 비교 ---
+
+
+@pytest.mark.parametrize(
+    ("check", "allowed"),
+    [
+        ('"detail" in r.json()', True),
+        ('r.json()["detail"]', True),
+        ('r.json()["detail"][0]["loc"] == ["path", "product_id"]', True),
+        ('len(r.json()["detail"]) > 0', True),
+        ('r.json()["detail"] == "Not found"', False),
+        ('r.json() == {"detail": "Not found"}', False),
+        ('"found" in r.json()["detail"]', False),
+        ('r.json()["detail"][0]["msg"] == "too short"', False),
+    ],
+)
+def test_error_text_must_not_be_guessed(check, allowed):
+    case = Case("get_product_01", "없는 상품", "error", "조회", 404)
+    code = GOOD.replace("== 200", "== 404").replace('r.json()["id"] == 1', check)
+    assert ("오류 문구" not in problems(code, case)) == allowed

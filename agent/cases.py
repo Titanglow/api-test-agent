@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .spec import Endpoint
 
-MAX_CASES = 8
+MAX_CASES = 6
 
 
 class CaseDraft(BaseModel):

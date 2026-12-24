@@ -1,6 +1,7 @@
 """Ollama 연결부를 가짜 응답으로 확인한다. 실제 Ollama는 필요 없다."""
 
 import json
+import os
 
 import httpx
 import pytest
@@ -50,6 +51,26 @@ def test_request_uses_model_and_schema():
 def test_bad_answers_become_errors(response, reason):
     with pytest.raises(LLMError, match=reason):
         ollama(lambda request: response).ask("code", "x", 1, "질문")
+
+
+def test_only_retries_raise_the_temperature():
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content)["options"]["temperature"])
+        return answer()
+
+    for attempt in (1, 2):
+        ollama(handler).ask("code", "x", attempt, "질문")
+    assert sent[0] == 0
+    assert sent[1] > 0
+
+
+def test_prompts_share_a_long_prefix_for_caching():
+    endpoints = list(ENDPOINTS.values())
+    a, b = (cases_prompt(e, endpoints) for e in endpoints[:2])
+    shared = len(os.path.commonprefix([a, b]))
+    assert shared > 0.7 * len(a)
 
 
 def test_timeout_becomes_error():

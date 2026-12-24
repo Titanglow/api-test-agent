@@ -86,7 +86,7 @@ def test_regenerates_only_once_and_runs_what_passed(tmp_path):
 
 
 def test_unsafe_code_never_runs(tmp_path):
-    unsafe = "import os\n" + function(1) + function(2)
+    unsafe = "import os\n" + function(1) + function(2) + "    os.getcwd()\n"
     summary, _, statuses = run(ScriptedLLM(unsafe, unsafe), tmp_path)
     assert statuses == [GEN_FAILED, GEN_FAILED]
     assert list((tmp_path / "run" / "tests").iterdir()) == []
