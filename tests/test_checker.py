@@ -1,0 +1,164 @@
+import pytest
+
+from agent.cases import Case, parse_cases, strip_fence
+from agent.checker import check_code, keep_functions
+from agent.spec import Endpoint, load_endpoints
+from shop_api.export_openapi import OUTPUT
+
+ENDPOINT = Endpoint("get_product", "get", "/products/{product_id}", "", frozenset({200, 404}), {})
+CASE = Case("get_product_01", "조회", "normal", "1번 조회", 200)
+GOOD = """
+def test_get_product_01(client):
+    r = client.get("/products/1")
+    assert r.status_code == 200
+    assert r.json()["id"] == 1
+"""
+
+
+def problems(code, case=CASE, endpoint=ENDPOINT):
+    return " / ".join(check_code(code, [case], endpoint).messages())
+
+
+# --- 명세 ---
+
+
+def test_load_endpoints_resolves_refs():
+    endpoints = {e.id: e for e in load_endpoints(OUTPUT)}
+    assert len(endpoints) == 9
+    signup = endpoints["signup"]
+    assert signup.label == "POST /auth/signup"
+    assert signup.statuses == {201, 409, 422}
+    schema = signup.detail["requestBody"]["content"]["application/json"]["schema"]
+    assert schema["properties"]["password"]["minLength"] == 8
+
+
+# --- TC 답변 ---
+
+
+def test_parse_cases_keeps_valid_and_reports_the_rest():
+    text = """설명입니다.
+```json
+[{"title": "정상", "kind": "normal", "steps": "조회", "expected_status": 200},
+ {"title": "명세에 없는 코드", "kind": "error", "steps": "조회", "expected_status": 418},
+ {"title": "종류 오류", "kind": "etc", "steps": "조회", "expected_status": 200}]
+```"""
+    cases, bad = parse_cases(text, ENDPOINT)
+    assert [c.id for c in cases] == ["get_product_01"]
+    assert len(bad) == 2
+    assert "418" in bad[0]
+    assert "kind" in bad[1]
+
+
+@pytest.mark.parametrize("text", ["죄송합니다", "[]", "{}", "[1]"])
+def test_parse_cases_rejects_unusable_answers(text):
+    cases, bad = parse_cases(text, ENDPOINT)
+    assert cases == []
+    assert bad
+
+
+@pytest.mark.parametrize("text", ["x = 1", "```python\nx = 1\n```", "답:\n```\nx = 1\n```\n끝"])
+def test_strip_fence(text):
+    assert strip_fence(text) == "x = 1"
+
+
+# --- 코드 검사 ---
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        GOOD,
+        # f-string 주소, 변수에 담은 본문, and로 묶은 확인
+        """
+def test_get_product_01(client):
+    pid = 1
+    r = client.get(f"/products/{pid}")
+    body = r.json()
+    price = body["price"]
+    assert r.status_code == 200 and price > 0
+""",
+        """
+import uuid
+def helper():
+    return uuid.uuid4().hex
+def test_get_product_01(client, new_user):
+    r = client.get("/products/1?x=1", headers=new_user())
+    assert 200 == r.status_code
+    assert "id" in r.json()
+""",
+    ],
+)
+def test_good_code_passes(code):
+    assert problems(code) == ""
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "reason"),
+    [
+        ("    assert r.status_code == 200\n", "", "상태 코드"),
+        ("== 200", "== 404", "상태 코드"),
+        ("== 200", "in (200, 500)", "상태 코드"),
+        ("== 200", "== 200 or True", "상태 코드"),
+        ('    assert r.json()["id"] == 1\n', "", "응답 필드"),
+        ('assert r.json()["id"] == 1', "assert r.json()", "응답 필드"),
+        ('assert r.json()["id"] == 1', "assert 1 == 1", "응답 필드"),
+        ('assert r.json()["id"] == 1', 'if r.json(): assert r.json()["id"] == 1', "응답 필드"),
+        ('"/products/1"', '"/products"', "호출하지 않음"),
+        ('"/products/1"', '"http://example.com/products/1"', "호출하지 않음"),
+        ("client.get(", "client.post(", "호출하지 않음"),
+        ("(client)", "(client, tmp_path)", "인자는"),
+        ("test_get_product_01", "test_other", "테스트 함수가 없음"),
+        ("def ", "@skip\ndef ", "데코레이터"),
+        ("def ", "def (", "문법 오류"),
+        ("    assert", "    return\n    assert", "return"),
+    ],
+)
+def test_weak_code_is_reported(old, new, reason):
+    assert reason in problems(GOOD.replace(old, new, 1))
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "import os",
+        "import httpx",
+        "from uuid import os",
+        "import uuid; uuid.os.system('x')",
+        "import uuid as u; u.os.system('x')",
+        "import uuid; m = uuid",
+        "import pytest; pytest.skip('x')",
+        "x = open('x')",
+        "x = __import__('os')",
+        "x = ().__class__",
+        "client.base_url = 'http://example.com'",
+        "client.request('GET', 'http://example.com')",
+        "while True: pass",
+        "try: pass\n    except Exception: pass",
+    ],
+)
+def test_forbidden_code_is_rejected(line):
+    code = GOOD.replace("    r = ", f"    {line}\n    r = ", 1)
+    assert check_code(code, [CASE], ENDPOINT).file_problems
+
+
+def test_code_outside_functions_is_rejected():
+    assert "함수 밖" in problems(GOOD + "\nprint('x')\n")
+
+
+def test_204_needs_no_body_check():
+    endpoint = Endpoint("remove", "delete", "/items/{id}", "", frozenset({204}), {})
+    case = Case("remove_01", "삭제", "normal", "삭제", 204)
+    code = """
+def test_remove_01(client):
+    r = client.delete("/items/1")
+    assert r.status_code == 204
+"""
+    assert problems(code, case, endpoint) == ""
+
+
+def test_keep_functions_drops_only_rejected_tests():
+    other = GOOD.replace("_01", "_02")
+    code = keep_functions("import json\n" + GOOD + other, [CASE])
+    assert "import json" in code
+    assert "test_get_product_01" in code
+    assert "test_get_product_02" not in code
