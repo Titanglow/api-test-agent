@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.env
+.idea/
+.vscode/
+# 에이전트 실행 산출물 (생성된 테스트, 리포트)
+runs/
