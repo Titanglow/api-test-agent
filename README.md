@@ -34,12 +34,12 @@ API 테스트는 명세에 답이 있는데도 경계값과 오류 케이스를 
 
 ## 실행 방법
 
-Python 3.11 이상이 필요합니다. 아래는 Windows PowerShell 기준입니다.
+Python 3.11 이상이 필요합니다. 아래는 Windows PowerShell 기준입니다. `python`이 2.x로 연결된 PC가 있어 가상환경은 `py -3`(설치된 가장 최신 Python 3)로 만듭니다.
 
 ```powershell
 git clone https://github.com/Titanglow/api-test-agent.git
 cd api-test-agent
-python -m venv .venv
+py -3 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 
 .venv\Scripts\python -m shop_api                  # 가짜 API 서버, 정상 버전 (127.0.0.1:8000)
