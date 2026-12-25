@@ -196,6 +196,7 @@ def compare_page() -> None:
     )
     st.caption(
         "기본: 지시문을 고칠 때 쓴 버그. 검증: 지시문을 고친 뒤 심은 버그. "
+        "묶음은 측정한 때의 구분이라 예전 측정은 버그 수가 다릅니다. "
         "오신고율은 PASS나 FAIL이 나온 테스트 중 정상 버전에서 FAIL이 난 비율입니다. "
         "실행 오류가 많으면 판정하지 못한 테스트가 많다는 뜻이므로 함께 보세요."
     )
@@ -206,7 +207,8 @@ def compare_page() -> None:
         same = sum(name.split(" #")[0] == model for name in columns)
         columns[f"{model} #{same + 1}" if same else model] = scores
     st.dataframe(data.bug_rows(columns), hide_index=True, width="stretch", height="content")
-    st.caption("같은 모델을 여러 번 쟀으면 위 지표 표의 순서대로 #2, #3을 붙입니다.")
+    st.caption("같은 모델을 여러 번 쟀으면 위 지표 표의 순서대로 #2, #3을 붙입니다. "
+        "빈칸은 측정할 때 없던 버그이고, 묶음은 지금 기준입니다.")
 
 
 st.set_page_config(page_title="API 테스트 에이전트", layout="wide")

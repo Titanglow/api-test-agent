@@ -7,7 +7,7 @@
 from collections.abc import Iterable
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, HTTPException, Path, Query
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .bugs import BUGS
@@ -56,9 +56,13 @@ def create_app(bugs: Iterable[str] = ()) -> FastAPI:
     store = Store()
 
     async def current_user(
+        request: Request,
         cred: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     ) -> User:
         user = store.tokens.get(cred.credentials) if cred else None
+        open_cart = "cart-open-without-login" in active and request.url.path == "/cart"
+        if cred is None and open_cart:
+            return User(id=0, email="", name="", salt=b"", password_hash=b"")
         if user is None:
             raise HTTPException(
                 401, "로그인이 필요합니다", headers={"WWW-Authenticate": "Bearer"}
@@ -97,6 +101,8 @@ def create_app(bugs: Iterable[str] = ()) -> FastAPI:
         responses=errors(e409="이미 가입된 이메일"),
     )
     async def signup(body: SignupRequest) -> UserResponse:
+        if "min-password-rejected" in active and len(body.password) == 8:
+            raise HTTPException(422, "비밀번호가 너무 짧습니다")
         email = body.email.lower()
         if email in store.users:
             if "duplicate-signup" in active:
@@ -197,7 +203,10 @@ def create_app(bugs: Iterable[str] = ()) -> FastAPI:
         product = store.products.get(body.product_id)
         if product is None:
             raise HTTPException(404, "상품을 찾을 수 없습니다")
-        quantity = user.cart.get(product.id, 0) + body.quantity
+        in_cart = user.cart.get(product.id, 0)
+        if "cart-quantity-replaced" in active:
+            in_cart = 0
+        quantity = in_cart + body.quantity
         limit = product.stock - ("last-stock-rejected" in active)
         if quantity > limit:
             raise HTTPException(409, "재고가 부족합니다")
@@ -215,7 +224,8 @@ def create_app(bugs: Iterable[str] = ()) -> FastAPI:
     async def remove_cart_item(
         product_id: Annotated[int, Path(ge=1)], user: CurrentUser
     ) -> None:
-        if user.cart.pop(product_id, None) is None:
+        removed = user.cart.pop(product_id, None)
+        if removed is None and "missing-cart-item-deleted" not in active:
             raise HTTPException(404, "장바구니에 없는 상품입니다")
 
     @app.post(
@@ -240,10 +250,11 @@ def create_app(bugs: Iterable[str] = ()) -> FastAPI:
         if "stock-not-reduced" not in active:
             for x in lines:
                 store.products[x.product_id].stock -= x.quantity
+        counted = lines[:1] if "order-total-first-item-only" in active else lines
         order = OrderResponse(
             id=len(store.orders) + 1,
             items=lines,
-            total_price=sum(x.line_total for x in lines),
+            total_price=sum(x.line_total for x in counted),
             shipping_address=body.shipping_address,
         )
         store.orders[order.id] = Order(user_id=user.id, data=order)

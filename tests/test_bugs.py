@@ -83,6 +83,33 @@ def wrong_password(client):
     return client.post("/auth/login", json=body).status_code
 
 
+def delete_missing_item(client):
+    return client.delete("/cart/items/1", headers=auth(client)).status_code
+
+
+def shortest_password(client):
+    body = {"email": "a@example.com", "password": "a" * 8, "name": "홍길동"}
+    return client.post("/auth/signup", json=body).status_code
+
+
+def order_total_of_two_items(client):
+    h = auth(client)
+    client.post("/cart/items", json={"product_id": 1, "quantity": 1}, headers=h)
+    client.post("/cart/items", json={"product_id": 9, "quantity": 2}, headers=h)
+    return client.post("/orders", json=ADDRESS, headers=h).json()["total_price"]
+
+
+def quantity_added_twice(client):
+    h = auth(client)
+    client.post("/cart/items", json={"product_id": 1, "quantity": 2}, headers=h)
+    r = client.post("/cart/items", json={"product_id": 1, "quantity": 1}, headers=h)
+    return [x["quantity"] for x in r.json()["items"]]
+
+
+def cart_without_login(client):
+    return client.get("/cart").status_code
+
+
 # 버그 이름: (probe, 정상 결과, 버그 결과)
 PROBES = {
     "duplicate-signup": (duplicate_signup, 409, 201),
@@ -95,6 +122,11 @@ PROBES = {
     "total-counts-page-only": (total_on_last_page, 12, 2),
     "cart-not-cleared": (cart_after_order, 0, 1),
     "wrong-password-accepted": (wrong_password, 401, 200),
+    "missing-cart-item-deleted": (delete_missing_item, 404, 204),
+    "min-password-rejected": (shortest_password, 201, 422),
+    "order-total-first-item-only": (order_total_of_two_items, 39000, 15000),
+    "cart-quantity-replaced": (quantity_added_twice, [3], [1]),
+    "cart-open-without-login": (cart_without_login, 401, 200),
 }
 
 

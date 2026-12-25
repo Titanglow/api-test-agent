@@ -69,7 +69,6 @@ BUGS = {
             endpoint="GET /products",
             expected="min_price가 max_price보다 크면 400",
             actual="빈 목록과 함께 200",
-            group=HOLDOUT,
         ),
         Bug(
             id="last-stock-rejected",
@@ -77,7 +76,6 @@ BUGS = {
             endpoint="POST /cart/items",
             expected="재고와 똑같은 수량까지 담을 수 있음",
             actual="재고와 똑같은 수량이면 409",
-            group=HOLDOUT,
         ),
         Bug(
             id="total-counts-page-only",
@@ -85,7 +83,6 @@ BUGS = {
             endpoint="GET /products",
             expected="total은 페이지와 무관하게 조건에 맞는 전체 상품 수",
             actual="total이 현재 페이지에 담긴 상품 수",
-            group=HOLDOUT,
         ),
         Bug(
             id="cart-not-cleared",
@@ -93,7 +90,6 @@ BUGS = {
             endpoint="POST /orders",
             expected="주문에 성공하면 장바구니가 비워짐",
             actual="주문에 성공해도 장바구니가 그대로",
-            group=HOLDOUT,
         ),
         Bug(
             id="wrong-password-accepted",
@@ -101,6 +97,45 @@ BUGS = {
             endpoint="POST /auth/login",
             expected="비밀번호가 틀리면 401",
             actual="가입된 이메일이면 비밀번호가 틀려도 토큰을 줌",
+        ),
+        Bug(
+            id="missing-cart-item-deleted",
+            kind="오류 처리",
+            endpoint="DELETE /cart/items/{product_id}",
+            expected="장바구니에 없는 상품이면 404",
+            actual="아무것도 빼지 않고 204",
+            group=HOLDOUT,
+        ),
+        Bug(
+            id="min-password-rejected",
+            kind="경계값",
+            endpoint="POST /auth/signup",
+            expected="비밀번호는 8자부터 가능",
+            actual="정확히 8자인 비밀번호가 422",
+            group=HOLDOUT,
+        ),
+        Bug(
+            id="order-total-first-item-only",
+            kind="계산",
+            endpoint="POST /orders",
+            expected="total_price는 모든 line_total의 합",
+            actual="total_price가 첫 상품의 line_total뿐",
+            group=HOLDOUT,
+        ),
+        Bug(
+            id="cart-quantity-replaced",
+            kind="상태 변경",
+            endpoint="POST /cart/items",
+            expected="이미 담긴 상품이면 수량을 더함",
+            actual="더하지 않고 새 수량으로 바꿈",
+            group=HOLDOUT,
+        ),
+        Bug(
+            id="cart-open-without-login",
+            kind="권한",
+            endpoint="GET /cart",
+            expected="토큰이 없으면 401",
+            actual="빈 장바구니와 함께 200",
             group=HOLDOUT,
         ),
     ]
