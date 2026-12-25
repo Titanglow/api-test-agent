@@ -238,10 +238,16 @@ def test_error_text_must_not_be_guessed(check, allowed):
         ('client.get("/products?page=1")', ""),
         ('client.delete(f"/cart/items/{1}")', ""),
         ('x = "a".upper()', ""),
+        ('u = new_user(); x = u["email"]', "인증 헤더에 'email'"),
+        ('x = new_user()["password"]', "인증 헤더에 'password'"),
+        ('x = new_user("a@example.com")', "인자를 받지 않음"),
+        ('u = new_user(); x = u["Authorization"]', ""),
+        ('u = new_user(); u = client.get("/cart", headers=u).json(); x = u["items"]', ""),
     ],
 )
 def test_certain_mistakes_are_caught_before_running(line, reason):
     code = GOOD.replace("    r = ", f"    {line}\n    r = ", 1)
+    code = code.replace("(client)", "(client, new_user)", 1)
     found = check_code(code, [CASE], ENDPOINT, load_endpoints(OUTPUT)).messages()
     assert (reason in " ".join(found)) if reason else found == []
 

@@ -37,6 +37,18 @@ def _guard(event, args):
         raise Blocked(f"허용하지 않은 동작을 막았습니다: {event}")
 
 
+_last_error = ""  # 바로 앞 요청이 거절됐으면 그 내용
+
+
+def _remember(response):
+    global _last_error
+    _last_error = ""
+    if response.is_error:
+        response.read()
+        r = response.request
+        _last_error = f"{r.method} {r.url.path} {response.status_code} {response.text[:300]}"
+
+
 # 한 번 걸면 테스트 코드에서 풀 수 없다.
 sys.addaudithook(_guard)
 
@@ -44,9 +56,12 @@ sys.addaudithook(_guard)
 @pytest.fixture
 def client():
     with httpx.Client(
-        base_url=f"http://{HOST}:{PORT}", timeout=10, trust_env=False
+        base_url=f"http://{HOST}:{PORT}",
+        timeout=10,
+        trust_env=False,
+        event_hooks={"response": [_remember]},
     ) as c:
-        c.post("/__reset").raise_for_status()
+        c.post("/__reset").raise_for_status()  # 앞 테스트의 _last_error도 함께 지워진다
         yield c
 
 
@@ -79,6 +94,8 @@ def pytest_runtest_makereport(item, call):
         outcome, message = "fail", str(call.excinfo.value)
     else:
         outcome, message = "error", call.excinfo.exconly()
+        if _last_error:
+            message += f"\n바로 앞 요청이 거절됨: {_last_error}"
     _write(function=item.name, outcome=outcome, message=message)
     return report
 

@@ -14,6 +14,10 @@ def test_fail(client):
 def test_error(client):
     client.get("/products/1").json()["no_such_field"]
 
+def test_error_after_rejection(client, new_user):
+    r = client.post("/orders", json={"shipping_address": "12345"}, headers=new_user())
+    r.json()["id"]
+
 def test_order(client, new_user):
     h = new_user()
     client.post("/cart/items", json={"product_id": 7, "quantity": 1}, headers=h)
@@ -55,6 +59,7 @@ def test_outcomes_are_separated_and_sandboxed(tmp_path):
         "test_pass": "pass",
         "test_fail": "fail",
         "test_error": "error",
+        "test_error_after_rejection": "error",
         "test_order": "pass",
         "test_state_was_reset": "pass",
         "test_other_host": "error",
@@ -62,6 +67,8 @@ def test_outcomes_are_separated_and_sandboxed(tmp_path):
         "test_other_port": "error",
         "test_subprocess": "error",
     }
+    assert "거절됨" not in by_name["test_error"]["message"]
+    assert "거절됨: POST /orders 400" in by_name["test_error_after_rejection"]["message"]
     assert "200 == 404" in by_name["test_fail"]["message"]
     for name in ("test_other_host", "test_other_ip", "test_other_port", "test_subprocess"):
         assert "허용하지 않은 동작" in by_name[name]["message"]

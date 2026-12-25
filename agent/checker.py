@@ -267,8 +267,9 @@ def _calls_endpoint(node: ast.AST, endpoint: Endpoint) -> bool:
 
 
 def _mistakes(function: ast.FunctionDef, endpoints: Sequence[Endpoint]) -> list[str]:
-    """실행하면 반드시 틀리는 코드: 명세에 없는 API 호출, 파이썬에 없는 문자열 기능."""
-    problems = []
+    """실행하면 반드시 틀리는 코드: 명세에 없는 API 호출, 파이썬에 없는 문자열 기능,
+    new_user()가 돌려주지 않는 값 사용."""
+    problems = _new_user_mistakes(function)
     for node in ast.walk(function):
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
             continue
@@ -292,6 +293,46 @@ def _mistakes(function: ast.FunctionDef, endpoints: Sequence[Endpoint]) -> list[
                 f"명세에 없는 API 호출: {name.upper()} {url} ([전체 API]에 있는 것만 씀)"
             )
     return list(dict.fromkeys(problems))
+
+
+def _new_user_mistakes(function: ast.FunctionDef) -> list[str]:
+    """new_user()는 인증 헤더만 돌려준다. 거기서 이메일이나 비밀번호를 꺼내면 KeyError가 난다."""
+
+    def is_call(node: ast.AST) -> bool:
+        return (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "new_user"
+        )
+
+    nodes = list(ast.walk(function))
+    from_new_user = [
+        target.id
+        for n in nodes
+        if isinstance(n, ast.Assign) and is_call(n.value)
+        for target in n.targets
+        if isinstance(target, ast.Name)
+    ]
+    stored = [n.id for n in nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
+    # 다른 값도 담는 변수는 어느 쪽인지 알 수 없으므로 건드리지 않는다.
+    headers = {name for name in from_new_user if stored.count(name) == from_new_user.count(name)}
+
+    problems = []
+    for n in nodes:
+        if is_call(n) and (n.args or n.keywords):
+            problems.append("new_user()는 인자를 받지 않음")
+        if (
+            isinstance(n, ast.Subscript)
+            and isinstance(n.ctx, ast.Load)
+            and (is_call(n.value) or (isinstance(n.value, ast.Name) and n.value.id in headers))
+            and isinstance(n.slice, ast.Constant)
+            and n.slice.value != "Authorization"
+        ):
+            problems.append(
+                f"new_user()가 돌려준 인증 헤더에 {n.slice.value!r}이(가) 없음. "
+                "필요하면 직접 정한 값으로 가입 API를 먼저 부르고 그 값을 씀"
+            )
+    return problems
 
 
 def _url_text(url: ast.expr) -> str | None:
