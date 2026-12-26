@@ -1,5 +1,7 @@
 # api-test-agent
 
+[![test](https://github.com/Titanglow/api-test-agent/actions/workflows/test.yml/badge.svg)](https://github.com/Titanglow/api-test-agent/actions/workflows/test.yml)
+
 OpenAPI 명세(`openapi.json`)를 넣으면 로컬 LLM이 정상·경계값·오류 테스트케이스(TC)를 만들고, pytest로 실행해 PASS/FAIL과 실패 원인을 리포트로 내보내는 API 테스트 에이전트입니다.
 
 - **버그 발견:** 일부러 심은 버그 15개 중 10개를 찾았습니다 (`qwen2.5-coder:14b`, `qwen3-coder:30b` 모두).
@@ -108,6 +110,8 @@ py -3 -m venv .venv
 모델을 정하지 않으면 LLM이 필요 없는 Mock 모드로 돕니다. 기본 모델은 환경 변수 `AGENT_MODEL`, Ollama 주소는 `AGENT_OLLAMA_URL`로 바꿀 수 있습니다. 모델은 `ollama pull`로 먼저 받아 두어야 합니다.
 
 에이전트는 가짜 서버를 스스로 켜고 끄며, 결과를 `runs/날짜-시각/report.md`에 남깁니다. 같은 폴더에 생성된 코드(`generated/`), 실제로 실행한 코드(`tests/`), 로그가 함께 있습니다.
+
+코드를 올릴 때마다 GitHub Actions가 Linux와 Windows에서 저장소 테스트와 Mock 모드 실행을 확인합니다. LLM 모델의 성능 측정은 GPU가 필요해 여기에 넣지 않았습니다.
 
 API만 따로 보려면 서버를 켠 뒤 <http://127.0.0.1:8000/docs>에서 API를 직접 눌러 볼 수 있고, 명세는 <http://127.0.0.1:8000/openapi.json>에서 나옵니다.
 
