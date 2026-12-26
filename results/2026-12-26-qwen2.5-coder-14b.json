@@ -1,0 +1,128 @@
+{
+  "model": "qwen2.5-coder:14b",
+  "llm_seconds": 663.7,
+  "counts": {
+    "PASS": 58,
+    "FAIL": 7,
+    "실행 오류": 1,
+    "생성 실패": 20
+  },
+  "bugs": {
+    "duplicate-signup": {
+      "found": true,
+      "tests": [
+        "test_signup_09"
+      ],
+      "note": ""
+    },
+    "max-price-exclusive": {
+      "found": false,
+      "tests": [],
+      "note": ""
+    },
+    "cart-total-ignores-quantity": {
+      "found": false,
+      "tests": [],
+      "note": ""
+    },
+    "stock-not-reduced": {
+      "found": true,
+      "tests": [
+        "test_create_order_03"
+      ],
+      "note": ""
+    },
+    "order-visible-to-others": {
+      "found": true,
+      "tests": [
+        "test_get_order_07"
+      ],
+      "note": ""
+    },
+    "price-range-not-checked": {
+      "found": true,
+      "tests": [
+        "test_list_products_14"
+      ],
+      "note": ""
+    },
+    "last-stock-rejected": {
+      "found": false,
+      "tests": [],
+      "note": ""
+    },
+    "total-counts-page-only": {
+      "found": false,
+      "tests": [],
+      "note": ""
+    },
+    "cart-not-cleared": {
+      "found": true,
+      "tests": [
+        "test_create_order_03"
+      ],
+      "note": ""
+    },
+    "wrong-password-accepted": {
+      "found": false,
+      "tests": [],
+      "note": ""
+    },
+    "missing-cart-item-deleted": {
+      "found": true,
+      "tests": [
+        "test_remove_cart_item_05"
+      ],
+      "note": ""
+    },
+    "min-password-rejected": {
+      "found": true,
+      "tests": [
+        "test_signup_05"
+      ],
+      "note": ""
+    },
+    "order-total-first-item-only": {
+      "found": true,
+      "tests": [
+        "test_create_order_06"
+      ],
+      "note": ""
+    },
+    "cart-quantity-replaced": {
+      "found": true,
+      "tests": [
+        "test_add_cart_item_02"
+      ],
+      "note": ""
+    },
+    "cart-open-without-login": {
+      "found": true,
+      "tests": [
+        "test_get_cart_04"
+      ],
+      "note": ""
+    }
+  },
+  "found": {
+    "기본": [
+      5,
+      10
+    ],
+    "검증": [
+      5,
+      5
+    ]
+  },
+  "false_alarms": 7,
+  "judged": 65,
+  "code_ok": 66,
+  "total": 86,
+  "covered": 9,
+  "endpoint_count": 9,
+  "record": {
+    "date": "2026-12-26",
+    "version": "3d38024",
+    "pc": "집 PC (RTX 4080)"
+  }
+}

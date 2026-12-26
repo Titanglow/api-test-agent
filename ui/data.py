@@ -47,8 +47,8 @@ def list_runs(root: Path) -> list[Run]:
 
 
 def list_records(folder: Path) -> list[dict[str, Any]]:
-    """저장소에 올려 둔 측정 기록."""
-    return [data for path in sorted(folder.glob("*.json")) if (data := _read(path))]
+    """저장소에 올려 둔 측정 기록. 파일 이름이 날짜로 시작하며 최근 것부터 돌려준다."""
+    return [data for path in sorted(folder.glob("*.json"), reverse=True) if (data := _read(path))]
 
 
 def found_by_group(scores: dict[str, Any]) -> dict[str, tuple[int, int]]:
